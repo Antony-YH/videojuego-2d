@@ -8,30 +8,24 @@ let gameOver = false;
 
 // --- OBJETOS Y ARREGLOS ---
 const player = {
-    x: 385, y: 285, // <-- ¡Cambiado! (Antes era 100, 100) Ahora aparece en el centro
+    x: 385, y: 285, // Posición inicial en el centro
     width: 30, height: 30, 
-    speed: 4, 
+    speed: 2.5, // ¡MODIFICADO! Velocidad reducida (antes 4)
     health: 100,
     color: '#1e90ff' 
 };
 
-// --- MAPA DE OBSTÁCULOS (AMPLIADO) ---
+// --- MAPA DE OBSTÁCULOS ---
 const walls = [
-    // Muros centrales originales
     { x: 200, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 550, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 350, y: 50,  width: 100, height: 50, color: '#747d8c' },
-    
-    // NUEVOS OBSTÁCULOS:
-    // Bloques en las esquinas para cobertura extrema
-    { x: 50, y: 50, width: 70, height: 70, color: '#747d8c' },   // Superior Izquierda
-    { x: 680, y: 50, width: 70, height: 70, color: '#747d8c' },  // Superior Derecha
-    { x: 50, y: 480, width: 70, height: 70, color: '#747d8c' },  // Inferior Izquierda
-    { x: 680, y: 480, width: 70, height: 70, color: '#747d8c' }, // Inferior Derecha
-    
-    // Muros laterales pegados a los bordes
-    { x: 0, y: 280, width: 100, height: 40, color: '#747d8c' },  // Centro Izquierda
-    { x: 700, y: 280, width: 100, height: 40, color: '#747d8c' } // Centro Derecha
+    { x: 50, y: 50, width: 70, height: 70, color: '#747d8c' },   
+    { x: 680, y: 50, width: 70, height: 70, color: '#747d8c' },  
+    { x: 50, y: 480, width: 70, height: 70, color: '#747d8c' },  
+    { x: 680, y: 480, width: 70, height: 70, color: '#747d8c' }, 
+    { x: 0, y: 280, width: 100, height: 40, color: '#747d8c' },  
+    { x: 700, y: 280, width: 100, height: 40, color: '#747d8c' } 
 ];
 
 const turrets = [
@@ -105,7 +99,7 @@ setInterval(() => {
     enemies.push({
         x: ex, y: ey,
         width: 30, height: 30,
-        speed: 2,
+        speed: 2, // Los enemigos se mueven a velocidad 2
         color: '#ffa502',
         dead: false,
         state: 'wander',
@@ -138,15 +132,26 @@ function update() {
     requestAnimationFrame(update);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. MOVER JUGADOR
+    // 1. MOVER JUGADOR (Con corrección diagonal)
     let nextX = player.x;
     let nextY = player.y;
 
-    if (keys.w) nextY -= player.speed;
-    if (keys.s) nextY += player.speed;
-    if (keys.a) nextX -= player.speed;
-    if (keys.d) nextX += player.speed;
+    // Calculamos las direcciones (-1, 0 o 1)
+    let moveX = 0;
+    let moveY = 0;
+    if (keys.w) moveY -= 1;
+    if (keys.s) moveY += 1;
+    if (keys.a) moveX -= 1;
+    if (keys.d) moveX += 1;
 
+    // Normalizar vector para que la diagonal no sea más rápida
+    if (moveX !== 0 || moveY !== 0) {
+        let length = Math.hypot(moveX, moveY);
+        nextX += (moveX / length) * player.speed;
+        nextY += (moveY / length) * player.speed;
+    }
+
+    // Colisiones con el mapa para el jugador
     let canMoveX = true, canMoveY = true;
     for (let wall of walls) {
         if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, wall)) canMoveX = false;
@@ -315,18 +320,15 @@ function update() {
         if (eb.x < 0 || eb.x > canvas.width || eb.y < 0 || eb.y > canvas.height) eb.dead = true;
     }
 
-    // 5. DIBUJAR PAREDES (Con un toque de diseño 3D simulado)
+    // 5. DIBUJAR PAREDES 
     for (let wall of walls) {
-        // Color principal del muro
         ctx.fillStyle = wall.color;
         ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
         
-        // Efecto de borde para que resalten más y no se vean tan planos
         ctx.strokeStyle = '#2f3542';
         ctx.lineWidth = 2;
         ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
         
-        // Pequeño brillo en la parte superior para darles volumen
         ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
         ctx.fillRect(wall.x, wall.y, wall.width, 5);
     }
