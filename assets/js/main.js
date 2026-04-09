@@ -6,16 +6,7 @@ const healthUI = document.getElementById('healthUI');
 let score = 0;
 let gameOver = false;
 
-// --- OBJETOS Y ARREGLOS ---
-const player = {
-    x: 385, y: 285, // Posición inicial en el centro
-    width: 30, height: 30, 
-    speed: 2.5, // ¡MODIFICADO! Velocidad reducida (antes 4)
-    health: 100,
-    color: '#1e90ff' 
-};
-
-// --- MAPA DE OBSTÁCULOS ---
+// --- 1. PRIMERO DEFINIMOS EL MAPA Y OBSTÁCULOS ---
 const walls = [
     { x: 200, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 550, y: 150, width: 50, height: 300, color: '#747d8c' },
@@ -40,6 +31,54 @@ const turrets = [
     }
 ];
 
+// --- 2. DEFINIMOS LAS COLISIONES ANTES DEL JUGADOR ---
+function checkCollision(r1, r2) {
+    return r1.x < r2.x + r2.width &&
+           r1.x + r1.width > r2.x &&
+           r1.y < r2.y + r2.height &&
+           r1.y + r1.height > r2.y;
+}
+
+// --- 3. LÓGICA DE APARICIÓN SEGURA (SPAWN) ---
+function getRandomSafePosition(objWidth, objHeight) {
+    let safe = false;
+    let tryX, tryY;
+    
+    // Este bucle se repetirá hasta encontrar un lugar donde no choques con nada
+    while (!safe) {
+        // Elegimos un punto al azar dentro del tamaño del canvas
+        tryX = Math.random() * (canvas.width - objWidth);
+        tryY = Math.random() * (canvas.height - objHeight);
+        
+        let testBox = { x: tryX, y: tryY, width: objWidth, height: objHeight };
+        safe = true; // Asumimos que es seguro, hasta que se demuestre lo contrario
+
+        // Choca con muros?
+        for (let wall of walls) {
+            if (checkCollision(testBox, wall)) safe = false;
+        }
+        // Choca con torretas?
+        for (let t of turrets) {
+            if (checkCollision(testBox, t)) safe = false;
+        }
+    }
+    return { x: tryX, y: tryY };
+}
+
+// Obtenemos las coordenadas seguras antes de crear al jugador
+const startPos = getRandomSafePosition(30, 30);
+
+// --- 4. CREAMOS AL JUGADOR ---
+const player = {
+    x: startPos.x, // Aparece en la X segura
+    y: startPos.y, // Aparece en la Y segura
+    width: 30, height: 30, 
+    speed: 2.5, 
+    health: 100,
+    color: '#1e90ff' 
+};
+
+// --- ARREGLOS DINÁMICOS ---
 let bullets = []; 
 let enemyBullets = []; 
 let enemies = [];
@@ -99,7 +138,7 @@ setInterval(() => {
     enemies.push({
         x: ex, y: ey,
         width: 30, height: 30,
-        speed: 2, // Los enemigos se mueven a velocidad 2
+        speed: 2, 
         color: '#ffa502',
         dead: false,
         state: 'wander',
@@ -109,13 +148,6 @@ setInterval(() => {
     });
 }, 1500);
 
-// --- FUNCIÓN UNIVERSAL DE COLISIÓN (AABB) ---
-function checkCollision(r1, r2) {
-    return r1.x < r2.x + r2.width &&
-           r1.x + r1.width > r2.x &&
-           r1.y < r2.y + r2.height &&
-           r1.y + r1.height > r2.y;
-}
 
 // --- BUCLE PRINCIPAL ---
 function update() {
@@ -132,11 +164,10 @@ function update() {
     requestAnimationFrame(update);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. MOVER JUGADOR (Con corrección diagonal)
+    // 1. MOVER JUGADOR
     let nextX = player.x;
     let nextY = player.y;
 
-    // Calculamos las direcciones (-1, 0 o 1)
     let moveX = 0;
     let moveY = 0;
     if (keys.w) moveY -= 1;
@@ -144,14 +175,12 @@ function update() {
     if (keys.a) moveX -= 1;
     if (keys.d) moveX += 1;
 
-    // Normalizar vector para que la diagonal no sea más rápida
     if (moveX !== 0 || moveY !== 0) {
         let length = Math.hypot(moveX, moveY);
         nextX += (moveX / length) * player.speed;
         nextY += (moveY / length) * player.speed;
     }
 
-    // Colisiones con el mapa para el jugador
     let canMoveX = true, canMoveY = true;
     for (let wall of walls) {
         if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, wall)) canMoveX = false;
