@@ -7,13 +7,12 @@ let score = 0;
 let gameOver = false;
 
 // --- OBJETOS Y ARREGLOS ---
-
 const player = {
     x: 100, y: 100, 
     width: 30, height: 30, 
     speed: 4, 
     health: 100,
-    color: '#1e90ff' // Azul
+    color: '#1e90ff' 
 };
 
 // El Mapa de Obstáculos
@@ -21,23 +20,23 @@ const walls = [
     { x: 200, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 550, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 350, y: 50,  width: 100, height: 50, color: '#747d8c' }
-    // Quité el muro de abajo para hacerle espacio a la torreta
 ];
 
-// La Torreta (Ubicada en la parte inferior del mapa)
+// La Torreta (Disparo Aleatorio)
 const turrets = [
     { 
-        x: 375, y: 500, // Posición abajo al centro
+        x: 375, y: 500, 
         width: 50, height: 50, 
-        color: '#e1b12c', // Amarillo oscuro/Naranja
-        health: 50, // Es más dura que un enemigo normal
+        color: '#e1b12c', 
+        health: 50, 
         lastShotTime: 0,
-        shootDelay: 1000 // Dispara cada 1 segundo (1000 ms)
+        shootDelay: 300, // MODIFICADO: Ahora dispara mucho más rápido (cada 0.3s)
+        currentAngle: 0  // NUEVO: Guarda hacia dónde apuntó la última vez
     }
 ];
 
-const bullets = []; // Balas del jugador
-const enemyBullets = []; // Balas de la torreta
+const bullets = []; 
+const enemyBullets = []; 
 const enemies = [];
 
 // --- CONTROLES (WASD) ---
@@ -74,7 +73,7 @@ canvas.addEventListener('mousedown', e => {
         width: 10, height: 10,
         vx: Math.cos(angle) * 10,
         vy: Math.sin(angle) * 10,
-        color: '#00d8d6' // Balas del jugador (cyan)
+        color: '#00d8d6' 
     });
 });
 
@@ -135,7 +134,6 @@ function update() {
     for (let wall of walls) {
         if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, wall)) canMoveX = false;
     }
-    // Añadimos las torretas como si fueran muros para que el jugador no las atraviese
     for (let t of turrets) {
         if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, t)) canMoveX = false;
     }
@@ -164,12 +162,10 @@ function update() {
 
         let hitObstacle = false;
         
-        // Chocar con paredes
         for (let wall of walls) {
             if (checkCollision(b, wall)) hitObstacle = true;
         }
         
-        // Chocar con torretas (les hace daño)
         for (let j = turrets.length - 1; j >= 0; j--) {
             let t = turrets[j];
             if (checkCollision(b, t)) {
@@ -177,7 +173,7 @@ function update() {
                 t.health -= 10;
                 if (t.health <= 0) {
                     turrets.splice(j, 1);
-                    score += 50; // Dan muchos puntos
+                    score += 50; 
                     scoreUI.textContent = score;
                 }
             }
@@ -226,40 +222,38 @@ function update() {
         }
     }
 
-    // 4. ACTUALIZAR TORRETAS Y BALAS ENEMIGAS
+    // 4. ACTUALIZAR TORRETAS Y BALAS ENEMIGAS (MODIFICADO)
     let currentTime = Date.now();
     for (let t of turrets) {
-        // Dibujar el cuerpo de la torreta
         ctx.fillStyle = t.color;
         ctx.fillRect(t.x, t.y, t.width, t.height);
         
-        // Calcular ángulo hacia el jugador para el "cañón" y los disparos
         const tCenterX = t.x + t.width / 2;
         const tCenterY = t.y + t.height / 2;
-        const pCenterX = player.x + player.width / 2;
-        const pCenterY = player.y + player.height / 2;
-        const angleToPlayer = Math.atan2(pCenterY - tCenterY, pCenterX - tCenterX);
 
-        // Dibujar el cañón apuntando al jugador
-        ctx.save();
-        ctx.translate(tCenterX, tCenterY);
-        ctx.rotate(angleToPlayer);
-        ctx.fillStyle = '#b33939'; // Cañón rojo oscuro
-        ctx.fillRect(0, -5, 30, 10);
-        ctx.restore();
-
-        // Lógica de disparo de la torreta
+        // Lógica de disparo ALEATORIO
         if (currentTime - t.lastShotTime > t.shootDelay) {
+            // Genera un ángulo completamente al azar entre 0 y 360 grados (en radianes)
+            t.currentAngle = Math.random() * Math.PI * 2;
+
             enemyBullets.push({
-                x: tCenterX + Math.cos(angleToPlayer) * 30 - 5, // Sale de la punta del cañón
-                y: tCenterY + Math.sin(angleToPlayer) * 30 - 5,
+                x: tCenterX + Math.cos(t.currentAngle) * 30 - 5, 
+                y: tCenterY + Math.sin(t.currentAngle) * 30 - 5,
                 width: 10, height: 10,
-                vx: Math.cos(angleToPlayer) * 6, // Las balas enemigas son un poco más lentas
-                vy: Math.sin(angleToPlayer) * 6,
-                color: '#ff4757' // Balas rojas
+                vx: Math.cos(t.currentAngle) * 6, 
+                vy: Math.sin(t.currentAngle) * 6,
+                color: '#ff4757' 
             });
             t.lastShotTime = currentTime;
         }
+
+        // Dibujar el cañón apuntando hacia el ángulo aleatorio donde acaba de disparar
+        ctx.save();
+        ctx.translate(tCenterX, tCenterY);
+        ctx.rotate(t.currentAngle);
+        ctx.fillStyle = '#b33939'; 
+        ctx.fillRect(0, -5, 30, 10);
+        ctx.restore();
     }
 
     // Mover balas de la torreta
@@ -273,12 +267,10 @@ function update() {
 
         let ebHit = false;
         
-        // Las balas enemigas chocan con las paredes
         for (let wall of walls) {
             if (checkCollision(eb, wall)) ebHit = true;
         }
 
-        // Las balas enemigas dañan al jugador
         if (checkCollision(eb, player)) {
             ebHit = true;
             player.health -= 15;
