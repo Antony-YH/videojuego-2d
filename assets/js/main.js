@@ -8,7 +8,7 @@ let gameOver = false;
 
 // --- 1. FÍSICAS GLOBALES DEL MUNDO ---
 const GRAVITY = 0.15;
-const FRICTION = 0.96; // Resistencia del aire
+const FRICTION = 0.96; 
 
 // --- 2. EL MAPA (Cavernas y Rocas Flotantes) ---
 const rocks = [
@@ -27,7 +27,6 @@ const rocks = [
 
 // --- 3. TORRETAS ANTIAÉREAS ---
 let turrets = [
-    // Ubicadas estratégicamente sobre las islas
     { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false },
     { x: 380, y: 330, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false },
     { x: 120, y: 430, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false }
@@ -41,8 +40,8 @@ function checkCollision(r1, r2) {
 function getRandomSafePosition(objWidth, objHeight) {
     let safe = false, tryX, tryY;
     while (!safe) {
-        tryX = Math.random() * (canvas.width - objWidth - 100) + 50; // Evitar bordes extremos
-        tryY = Math.random() * (canvas.height - objHeight - 200) + 100; // Evitar el techo y el suelo
+        tryX = Math.random() * (canvas.width - objWidth - 100) + 50; 
+        tryY = Math.random() * (canvas.height - objHeight - 200) + 100; 
         let testBox = { x: tryX, y: tryY, width: objWidth, height: objHeight };
         safe = true; 
         for (let r of rocks) if (checkCollision(testBox, r)) safe = false;
@@ -52,7 +51,7 @@ function getRandomSafePosition(objWidth, objHeight) {
 }
 
 // --- 5. JUGADOR ---
-const startPos = getRandomSafePosition(35, 20); // Aparece en un lugar aleatorio y seguro
+const startPos = getRandomSafePosition(35, 20); 
 const player = {
     x: startPos.x, y: startPos.y, 
     width: 35, height: 20, 
@@ -113,10 +112,10 @@ setInterval(() => {
     enemies.push({
         x: spawn.x, y: spawn.y, width: 35, height: 20, 
         vx: 0, vy: 0,
-        color: '#e67e22', // Naranja (Modo Patrulla)
+        color: '#f1c40f', // Amarillo al nacer (Tranquilos)
         dead: false,
         state: 'patrol',
-        patrolDir: Math.random() < 0.5 ? 1 : -1, // 1 Derecha, -1 Izquierda
+        patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0
     });
 }, 3000);
@@ -126,6 +125,15 @@ setInterval(() => {
 function drawHeliSide(obj, isFacingRight) {
     ctx.save();
     ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
+
+    // Indicador visual de alerta "!" si te detectaron
+    if (obj.state === 'attack') {
+        ctx.fillStyle = '#ff4757';
+        ctx.font = 'bold 24px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', 0, -20);
+    }
+
     ctx.rotate(obj.vx * 0.05);
     if (!isFacingRight) ctx.scale(-1, 1);
 
@@ -204,39 +212,37 @@ function update() {
 
         const distToPlayer = Math.hypot((player.x) - (e.x), (player.y) - (e.y));
 
-        // Lógica de Visión
+        // LÓGICA DE DETECCIÓN (AGGRO)
         if (distToPlayer < 300) {
             e.state = 'attack';
-            e.color = '#e74c3c'; // Se vuelve Rojo
-        } else if (distToPlayer > 400) { // Si te alejas mucho, te pierden de vista
+            e.color = '#e74c3c'; // Se vuelven Rojos cuando te ven
+        } else if (distToPlayer > 500) {
             e.state = 'patrol';
-            e.color = '#e67e22'; // Vuelve a Naranja
+            e.color = '#f1c40f'; // Vuelven a Amarillo si te alejas
         }
 
         e.vy += GRAVITY;
 
         if (e.state === 'patrol') {
-            // Comportamiento de Patrulla
-            e.vx += e.patrolDir * e.speed * 0.4;
-            // Intenta mantenerse flotando suavemente
-            e.vy -= GRAVITY * 0.9; 
+            // PATRULLA: Vuelan tranquilos de un lado a otro
+            e.vx += e.patrolDir * 0.15;
+            e.vy -= GRAVITY * 0.9; // Flotan suavemente
         } else {
-            // Comportamiento de Ataque
+            // ATAQUE: Te persiguen y te disparan
             if (e.y > player.y - 20) e.vy += player.thrust * 0.8; 
             if (e.x < player.x) e.vx += player.speed * 0.5;
             if (e.x > player.x) e.vx -= player.speed * 0.5;
 
-            // Disparo enemigo
             e.shootCooldown--;
             if (e.shootCooldown <= 0) {
                 let angleToPlayer = Math.atan2((player.y) - (e.y), (player.x) - (e.x));
                 bullets.push({ 
                     x: e.x + e.width/2, y: e.y + e.height/2, 
                     width: 6, height: 4,
-                    vx: Math.cos(angleToPlayer) * 6, vy: Math.sin(angleToPlayer) * 6,
+                    vx: Math.cos(angleToPlayer) * 8, vy: Math.sin(angleToPlayer) * 8,
                     color: '#e74c3c', dead: false, isEnemyBullet: true 
                 });
-                e.shootCooldown = 80;
+                e.shootCooldown = 90;
             }
         }
 
@@ -254,13 +260,13 @@ function update() {
 
         if (eHitX) {
             e.vx *= -0.5; 
-            e.patrolDir *= -1; // Si choca en patrulla, se da la vuelta
+            e.patrolDir *= -1; // Se dan la vuelta al chocar con una pared
         } else {
             e.x = eNextX;
         }
         
         if (eHitY) {
-            if (e.state === 'patrol' && e.vy > 0) e.vy = -2; // Pequeño salto si toca el suelo patrullando
+            if (e.state === 'patrol' && e.vy > 0) e.vy = -3; // Pequeño rebote si tocan el suelo al patrullar
             else e.vy = 0;
         } else {
             e.y = eNextY;
@@ -287,7 +293,7 @@ function update() {
         ctx.fillRect(0, -5, 20, 10);
         ctx.restore();
 
-        // Disparo de la torreta (Rango de 350)
+        // Disparo (Rango de 350)
         t.cooldown--;
         if (t.cooldown <= 0 && Math.hypot(player.x - tCX, player.y - tCY) < 350) {
             bullets.push({
@@ -296,7 +302,7 @@ function update() {
                 vx: Math.cos(angleToPlayer) * 8, vy: Math.sin(angleToPlayer) * 8,
                 color: '#e84118', dead: false, isEnemyBullet: true
             });
-            t.cooldown = 100; // Dispara más lento que los helicópteros
+            t.cooldown = 100; 
         }
     }
 
@@ -340,7 +346,13 @@ function update() {
         ctx.fillRect(rock.x + rock.width - 5, rock.y, 5, rock.height);
     }
 
-    for (let e of enemies) if (!e.dead) drawHeliSide(e, e.vx > 0);
+    for (let e of enemies) {
+        if (!e.dead) {
+            // Los enemigos miran hacia donde patrullan o atacan
+            let isFacingRight = (e.state === 'patrol') ? (e.patrolDir === 1) : (e.x < player.x);
+            drawHeliSide(e, isFacingRight);
+        }
+    }
 
     let isFacingRight = Math.abs(player.aimAngle) < Math.PI / 2;
     drawHeliSide(player, isFacingRight);
