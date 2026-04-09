@@ -6,90 +6,48 @@ const healthUI = document.getElementById('healthUI');
 let score = 0;
 let gameOver = false;
 
-// --- 1. PRIMERO DEFINIMOS EL MAPA Y OBSTÁCULOS ---
-const walls = [
-    { x: 200, y: 150, width: 50, height: 300, color: '#747d8c' },
-    { x: 550, y: 150, width: 50, height: 300, color: '#747d8c' },
-    { x: 350, y: 50,  width: 100, height: 50, color: '#747d8c' },
-    { x: 50, y: 50, width: 70, height: 70, color: '#747d8c' },   
-    { x: 680, y: 50, width: 70, height: 70, color: '#747d8c' },  
-    { x: 50, y: 480, width: 70, height: 70, color: '#747d8c' },  
-    { x: 680, y: 480, width: 70, height: 70, color: '#747d8c' }, 
-    { x: 0, y: 280, width: 100, height: 40, color: '#747d8c' },  
-    { x: 700, y: 280, width: 100, height: 40, color: '#747d8c' } 
-];
+// --- 1. FÍSICAS GLOBALES DEL MUNDO ---
+const GRAVITY = 0.15;
+const FRICTION = 0.96; // Resistencia del aire (hace que el vuelo se sienta suave)
 
-const turrets = [
-    { 
-        x: 375, y: 500, 
-        width: 50, height: 50, 
-        color: '#e1b12c', 
-        health: 50, 
-        lastShotTime: 0,
-        shootDelay: 300, 
-        currentAngle: 0  
-    }
-];
-
-// --- 2. DEFINIMOS LAS COLISIONES ANTES DEL JUGADOR ---
-function checkCollision(r1, r2) {
-    return r1.x < r2.x + r2.width &&
-           r1.x + r1.width > r2.x &&
-           r1.y < r2.y + r2.height &&
-           r1.y + r1.height > r2.y;
-}
-
-// --- 3. LÓGICA DE APARICIÓN SEGURA (SPAWN) ---
-function getRandomSafePosition(objWidth, objHeight) {
-    let safe = false;
-    let tryX, tryY;
+// --- 2. EL MAPA (Cavernas y Rocas Flotantes) ---
+const rocks = [
+    { x: 0, y: 0, width: 800, height: 30, color: '#8B4513' },      // Techo
+    { x: 0, y: 570, width: 800, height: 30, color: '#8B4513' },    // Suelo (Lava/Tierra)
+    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Izquierda
+    { x: 790, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Derecha
     
-    // Este bucle se repetirá hasta encontrar un lugar donde no choques con nada
-    while (!safe) {
-        // Elegimos un punto al azar dentro del tamaño del canvas
-        tryX = Math.random() * (canvas.width - objWidth);
-        tryY = Math.random() * (canvas.height - objHeight);
-        
-        let testBox = { x: tryX, y: tryY, width: objWidth, height: objHeight };
-        safe = true; // Asumimos que es seguro, hasta que se demuestre lo contrario
+    // Islas centrales simulando las de tu imagen
+    { x: 250, y: 150, width: 100, height: 60, color: '#A0522D' },
+    { x: 450, y: 100, width: 120, height: 50, color: '#A0522D' },
+    { x: 300, y: 350, width: 200, height: 80, color: '#A0522D' },
+    { x: 100, y: 450, width: 80, height: 100, color: '#A0522D' },
+    { x: 650, y: 300, width: 90, height: 120, color: '#A0522D' }
+];
 
-        // Choca con muros?
-        for (let wall of walls) {
-            if (checkCollision(testBox, wall)) safe = false;
-        }
-        // Choca con torretas?
-        for (let t of turrets) {
-            if (checkCollision(testBox, t)) safe = false;
-        }
-    }
-    return { x: tryX, y: tryY };
-}
-
-// Obtenemos las coordenadas seguras antes de crear al jugador
-const startPos = getRandomSafePosition(30, 30);
-
-// --- 4. CREAMOS AL JUGADOR ---
+// --- 3. JUGADOR (Helicóptero con Físicas) ---
 const player = {
-    x: startPos.x, // Aparece en la X segura
-    y: startPos.y, // Aparece en la Y segura
-    width: 30, height: 30, 
-    speed: 2.5, 
+    x: 100, y: 250, 
+    width: 35, height: 20, // Más ancho que alto (vista lateral)
+    vx: 0, vy: 0, // Velocidad en X y en Y (Inercia)
+    thrust: -0.35, // Fuerza del motor hacia arriba
+    speed: 0.25,   // Fuerza lateral
     health: 100,
-    color: '#1e90ff' 
+    color: '#3498db', // Azul
+    aimAngle: 0
 };
 
-// --- ARREGLOS DINÁMICOS ---
 let bullets = []; 
-let enemyBullets = []; 
 let enemies = [];
+let rotorFrame = 0; // Para animar las hélices
 
-// --- CONTROLES (WASD) ---
+// --- CONTROLES ---
 const keys = { w: false, a: false, s: false, d: false };
 
 window.addEventListener('keydown', e => {
     if (e.key === 'w' || e.key === 'W') keys.w = true;
     if (e.key === 'a' || e.key === 'A') keys.a = true;
-    if (e.key === 's' || e.key === 'S') keys.s = true;
+    if (e.key === 's' || e.key === 'S') keys.s = true; // Empuja un poco hacia abajo
     if (e.key === 'd' || e.key === 'D') keys.d = true;
 });
 
@@ -100,271 +58,232 @@ window.addEventListener('keyup', e => {
     if (e.key === 'd' || e.key === 'D') keys.d = false;
 });
 
-// --- DISPARO CON RATÓN ---
-canvas.addEventListener('mousedown', e => {
-    if (gameOver) return;
+// Apuntar y Disparar
+canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+    player.aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
+});
 
-    const pCenterX = player.x + player.width / 2;
-    const pCenterY = player.y + player.height / 2;
-    const angle = Math.atan2(mouseY - pCenterY, mouseX - pCenterX);
-
+canvas.addEventListener('mousedown', e => {
+    if (gameOver) return;
     bullets.push({
-        x: pCenterX - 5,
-        y: pCenterY - 5,
-        width: 10, height: 10,
-        vx: Math.cos(angle) * 10,
-        vy: Math.sin(angle) * 10,
-        color: '#00d8d6',
-        dead: false 
+        x: player.x + player.width/2, 
+        y: player.y + player.height/2, 
+        width: 6, height: 4,
+        vx: Math.cos(player.aimAngle) * 12, 
+        vy: Math.sin(player.aimAngle) * 12,
+        color: '#f1c40f', dead: false 
     });
 });
 
-// --- GENERADOR DE ENEMIGOS ---
+// --- ENEMIGOS ---
 setInterval(() => {
-    if (gameOver) return;
+    if (gameOver || enemies.length >= 4) return; // Máximo 4 enemigos a la vez
     
-    let ex, ey;
-    if (Math.random() < 0.5) {
-        ex = Math.random() < 0.5 ? -40 : canvas.width + 40;
-        ey = Math.random() * canvas.height;
-    } else {
-        ex = Math.random() * canvas.width;
-        ey = Math.random() < 0.5 ? -40 : canvas.height + 40;
-    }
+    // Intentan aparecer en la derecha o izquierda
+    let ex = Math.random() < 0.5 ? 50 : 700;
+    let ey = Math.random() * 400 + 100;
 
     enemies.push({
-        x: ex, y: ey,
-        width: 30, height: 30,
-        speed: 2, 
-        color: '#ffa502',
+        x: ex, y: ey, width: 35, height: 20, 
+        vx: 0, vy: 0,
+        color: '#e74c3c', // Rojo
         dead: false,
-        state: 'wander',
-        wanderAngle: Math.random() * Math.PI * 2,
-        lastWanderChange: Date.now(),
-        detectionRadius: 250 
+        shootCooldown: 0
     });
-}, 1500);
+}, 3000);
 
+// --- COLISIONES AABB ---
+function checkCollision(r1, r2) {
+    return r1.x < r2.x + r2.width && r1.x + r1.width > r2.x && r1.y < r2.y + r2.height && r1.y + r1.height > r2.y;
+}
+
+// --- DIBUJO DEL HELICÓPTERO (Vista Lateral) ---
+function drawHeliSide(obj, isFacingRight) {
+    ctx.save();
+    ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
+    
+    // Inclinación visual dependiendo de la velocidad en X
+    ctx.rotate(obj.vx * 0.05);
+    
+    // Si apunta o va hacia la izquierda, volteamos el dibujo
+    if (!isFacingRight) ctx.scale(-1, 1);
+
+    // Cabina
+    ctx.fillStyle = obj.color;
+    ctx.beginPath();
+    ctx.ellipse(5, 0, 15, 10, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Cola
+    ctx.fillRect(-20, -2, 15, 4);
+    
+    // Rotor de cola (Gira rápido)
+    ctx.fillStyle = (rotorFrame % 2 === 0) ? '#fff' : '#555';
+    ctx.beginPath(); ctx.arc(-20, 0, 5, 0, Math.PI*2); ctx.fill();
+
+    // Hélice Principal
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(-15, -12, (rotorFrame % 3 === 0) ? 30 : 5, 2);
+
+    // Cristal (apuntando a la derecha local)
+    ctx.fillStyle = '#2c3e50';
+    ctx.beginPath();
+    ctx.arc(10, -2, 5, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
 
 // --- BUCLE PRINCIPAL ---
 function update() {
     if (gameOver) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#ff4757';
-        ctx.font = '50px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText('ELIMINADO', canvas.width/2, canvas.height/2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#e74c3c'; ctx.font = '40px Arial'; ctx.textAlign = 'center';
+        ctx.fillText('ESTRELLADO', canvas.width/2, canvas.height/2);
         return;
     }
     
     requestAnimationFrame(update);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Fondo de la cueva oscuro
+    ctx.fillStyle = '#0b1320'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    rotorFrame++;
 
-    // 1. MOVER JUGADOR
-    let nextX = player.x;
-    let nextY = player.y;
+    // --- 1. FÍSICAS DEL JUGADOR ---
+    player.vy += GRAVITY; // La gravedad siempre tira hacia abajo
 
-    let moveX = 0;
-    let moveY = 0;
-    if (keys.w) moveY -= 1;
-    if (keys.s) moveY += 1;
-    if (keys.a) moveX -= 1;
-    if (keys.d) moveX += 1;
+    if (keys.w) player.vy += player.thrust; // Motor encendido
+    if (keys.s) player.vy += player.speed;  // Bajar más rápido
+    if (keys.a) player.vx -= player.speed;  // Mover izq
+    if (keys.d) player.vx += player.speed;  // Mover der
 
-    if (moveX !== 0 || moveY !== 0) {
-        let length = Math.hypot(moveX, moveY);
-        nextX += (moveX / length) * player.speed;
-        nextY += (moveY / length) * player.speed;
+    // Aplicar fricción para que no acelere al infinito
+    player.vx *= FRICTION;
+    player.vy *= FRICTION;
+
+    // Calcular próxima posición
+    let nextX = player.x + player.vx;
+    let nextY = player.y + player.vy;
+
+    // Colisiones con las rocas
+    let hitX = false, hitY = false;
+    for (let rock of rocks) {
+        if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, rock)) hitX = true;
+        if (checkCollision({x: player.x, y: nextY, width: player.width, height: player.height}, rock)) hitY = true;
     }
 
-    let canMoveX = true, canMoveY = true;
-    for (let wall of walls) {
-        if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, wall)) canMoveX = false;
-        if (checkCollision({x: player.x, y: nextY, width: player.width, height: player.height}, wall)) canMoveY = false;
+    if (hitX) player.vx = 0; // Chocar contra pared te detiene en seco
+    else player.x = nextX;
+    
+    if (hitY) {
+        // Si golpeas el techo o el suelo fuerte, pierdes vida
+        if (Math.abs(player.vy) > 2) {
+            player.health -= 10;
+            healthUI.textContent = player.health;
+            if (player.health <= 0) gameOver = true;
+        }
+        player.vy = 0; 
+    } else {
+        player.y = nextY;
     }
-    for (let t of turrets) {
-        if (checkCollision({x: nextX, y: player.y, width: player.width, height: player.height}, t)) canMoveX = false;
-        if (checkCollision({x: player.x, y: nextY, width: player.width, height: player.height}, t)) canMoveY = false;
-    }
-    if (canMoveX && nextX > 0 && nextX + player.width < canvas.width) player.x = nextX;
-    if (canMoveY && nextY > 0 && nextY + player.height < canvas.height) player.y = nextY;
 
-    ctx.fillStyle = player.color;
-    ctx.fillRect(player.x, player.y, player.width, player.height);
+    // --- 2. IA DE ENEMIGOS (Con Físicas) ---
+    for (let e of enemies) {
+        if (e.dead) continue;
 
-    // 2. ACTUALIZAR BALAS DEL JUGADOR
-    for (let b of bullets) {
-        b.x += b.vx;
-        b.y += b.vy;
-
-        ctx.fillStyle = b.color;
-        ctx.fillRect(b.x, b.y, b.width, b.height);
-
-        for (let wall of walls) if (checkCollision(b, wall)) b.dead = true;
+        e.vy += GRAVITY;
         
-        for (let j = turrets.length - 1; j >= 0; j--) {
-            let t = turrets[j];
-            if (checkCollision(b, t)) {
-                b.dead = true;
-                t.health -= 10;
-                if (t.health <= 0) {
-                    turrets.splice(j, 1);
-                    score += 50; 
-                    scoreUI.textContent = score;
+        // IA básica de vuelo: Si están más abajo que el jugador, aceleran hacia arriba
+        if (e.y > player.y - 20) e.vy += player.thrust * 0.8; 
+        
+        // Persecución lateral
+        if (e.x < player.x) e.vx += player.speed * 0.5;
+        if (e.x > player.x) e.vx -= player.speed * 0.5;
+
+        e.vx *= FRICTION;
+        e.vy *= FRICTION;
+
+        let eNextX = e.x + e.vx;
+        let eNextY = e.y + e.vy;
+
+        let eHitX = false, eHitY = false;
+        for (let rock of rocks) {
+            if (checkCollision({x: eNextX, y: e.y, width: e.width, height: e.height}, rock)) eHitX = true;
+            if (checkCollision({x: e.x, y: eNextY, width: e.width, height: e.height}, rock)) eHitY = true;
+        }
+
+        if (eHitX) e.vx *= -0.5; // Rebotan un poco si chocan
+        else e.x = eNextX;
+        
+        if (eHitY) e.vy = 0;
+        else e.y = eNextY;
+
+        // Disparo enemigo (hacia el jugador)
+        e.shootCooldown--;
+        if (e.shootCooldown <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < 300) {
+            let angleToPlayer = Math.atan2((player.y) - (e.y), (player.x) - (e.x));
+            bullets.push({ // Reutilizamos el array de balas para simplificar (fuego amigo activo)
+                x: e.x + e.width/2, y: e.y + e.height/2, 
+                width: 6, height: 4,
+                vx: Math.cos(angleToPlayer) * 6, vy: Math.sin(angleToPlayer) * 6,
+                color: '#e74c3c', dead: false, isEnemyBullet: true 
+            });
+            e.shootCooldown = 100;
+        }
+    }
+
+    // --- 3. ACTUALIZAR BALAS ---
+    for (let b of bullets) {
+        b.x += b.vx; b.y += b.vy;
+        
+        // Efecto visual de la bala
+        ctx.fillStyle = b.color;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+        ctx.fillRect(-5, -2, 10, 4); ctx.restore();
+
+        for (let rock of rocks) if (checkCollision(b, rock)) b.dead = true;
+
+        // Bala enemiga vs Jugador
+        if (b.isEnemyBullet && checkCollision(b, player)) {
+            b.dead = true; player.health -= 15; healthUI.textContent = player.health;
+            if (player.health <= 0) gameOver = true;
+        }
+
+        // Bala del jugador vs Enemigos
+        if (!b.isEnemyBullet) {
+            for (let e of enemies) {
+                if (!e.dead && checkCollision(b, e)) {
+                    b.dead = true; e.dead = true; score += 20; scoreUI.textContent = score;
                 }
             }
         }
-
-        if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) b.dead = true;
     }
 
-    // 3. ACTUALIZAR ENEMIGOS
-    for (let i = 0; i < enemies.length; i++) {
-        let e = enemies[i];
-        if (e.dead) continue;
-
-        const distToPlayer = Math.hypot((player.x + player.width/2) - (e.x + e.width/2), (player.y + player.height/2) - (e.y + e.height/2));
-        let angle;
-
-        if (distToPlayer < e.detectionRadius) {
-            e.state = 'pursue';
-            e.color = '#ff4757'; 
-            angle = Math.atan2((player.y + player.height/2) - (e.y + e.height/2), (player.x + player.width/2) - (e.x + e.width/2));
-        } else {
-            e.state = 'wander';
-            e.color = '#ffa502'; 
-            
-            if (Date.now() - e.lastWanderChange > 2000) {
-                e.wanderAngle = Math.random() * Math.PI * 2;
-                e.lastWanderChange = Date.now();
-            }
-            angle = e.wanderAngle;
-        }
-        
-        let eNextX = e.x + Math.cos(angle) * e.speed;
-        let eNextY = e.y + Math.sin(angle) * e.speed;
-
-        let eCanMoveX = true, eCanMoveY = true;
-        for (let wall of walls) {
-            if (checkCollision({x: eNextX, y: e.y, width: e.width, height: e.height}, wall)) eCanMoveX = false;
-            if (checkCollision({x: e.x, y: eNextY, width: e.width, height: e.height}, wall)) eCanMoveY = false;
-        }
-
-        if ((!eCanMoveX || !eCanMoveY) && e.state === 'wander') {
-            e.wanderAngle += Math.PI; 
-        }
-
-        if (eCanMoveX) e.x = eNextX;
-        if (eCanMoveY) e.y = eNextY;
-
-        ctx.fillStyle = e.color;
-        ctx.fillRect(e.x, e.y, e.width, e.height);
-
-        for (let k = 0; k < enemies.length; k++) {
-            if (i !== k && !enemies[k].dead && checkCollision(e, enemies[k])) {
-                e.dead = true;
-                enemies[k].dead = true;
-                score += 15; 
-                scoreUI.textContent = score;
-            }
-        }
-
-        for (let b of bullets) {
-            if (!b.dead && checkCollision(e, b)) {
-                e.dead = true;
-                b.dead = true;
-                score += 10;
-                scoreUI.textContent = score;
-            }
-        }
-
-        if (checkCollision(e, player)) {
-            player.health -= 25;
-            healthUI.textContent = player.health;
-            e.dead = true; 
-            if (player.health <= 0) gameOver = true;
-        }
+    // --- 4. RENDERIZADO VISUAL ---
+    
+    // Rocas/Caverna
+    for (let rock of rocks) {
+        ctx.fillStyle = rock.color;
+        ctx.fillRect(rock.x, rock.y, rock.width, rock.height);
+        // Detalles de piedra
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(rock.x, rock.y + rock.height - 5, rock.width, 5);
+        ctx.fillRect(rock.x + rock.width - 5, rock.y, 5, rock.height);
     }
 
-    // 4. ACTUALIZAR TORRETAS Y BALAS ENEMIGAS
-    let currentTime = Date.now();
-    for (let t of turrets) {
-        ctx.fillStyle = t.color;
-        ctx.fillRect(t.x, t.y, t.width, t.height);
-        
-        const tCenterX = t.x + t.width / 2;
-        const tCenterY = t.y + t.height / 2;
+    // Dibujar Enemigos
+    for (let e of enemies) if (!e.dead) drawHeliSide(e, e.vx > 0);
 
-        if (currentTime - t.lastShotTime > t.shootDelay) {
-            t.currentAngle = Math.random() * Math.PI * 2;
-            enemyBullets.push({
-                x: tCenterX + Math.cos(t.currentAngle) * 30 - 5, 
-                y: tCenterY + Math.sin(t.currentAngle) * 30 - 5,
-                width: 10, height: 10,
-                vx: Math.cos(t.currentAngle) * 6, 
-                vy: Math.sin(t.currentAngle) * 6,
-                color: '#ff4757',
-                dead: false
-            });
-            t.lastShotTime = currentTime;
-        }
+    // Dibujar Jugador
+    // El jugador mira hacia donde esté el ratón
+    let isFacingRight = Math.abs(player.aimAngle) < Math.PI / 2;
+    drawHeliSide(player, isFacingRight);
 
-        ctx.save();
-        ctx.translate(tCenterX, tCenterY);
-        ctx.rotate(t.currentAngle);
-        ctx.fillStyle = '#b33939'; 
-        ctx.fillRect(0, -5, 30, 10);
-        ctx.restore();
-    }
-
-    for (let eb of enemyBullets) {
-        eb.x += eb.vx;
-        eb.y += eb.vy;
-
-        ctx.fillStyle = eb.color;
-        ctx.fillRect(eb.x, eb.y, eb.width, eb.height);
-
-        for (let wall of walls) if (checkCollision(eb, wall)) eb.dead = true;
-
-        for (let e of enemies) {
-            if (!e.dead && checkCollision(eb, e)) {
-                eb.dead = true;
-                e.dead = true;
-                score += 5; 
-                scoreUI.textContent = score;
-            }
-        }
-
-        if (checkCollision(eb, player)) {
-            eb.dead = true;
-            player.health -= 15;
-            healthUI.textContent = player.health;
-            if (player.health <= 0) gameOver = true;
-        }
-
-        if (eb.x < 0 || eb.x > canvas.width || eb.y < 0 || eb.y > canvas.height) eb.dead = true;
-    }
-
-    // 5. DIBUJAR PAREDES 
-    for (let wall of walls) {
-        ctx.fillStyle = wall.color;
-        ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
-        
-        ctx.strokeStyle = '#2f3542';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
-        
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-        ctx.fillRect(wall.x, wall.y, wall.width, 5);
-    }
-
-    // 6. LIMPIEZA
+    // Limpieza
     bullets = bullets.filter(b => !b.dead);
-    enemyBullets = enemyBullets.filter(eb => !eb.dead);
     enemies = enemies.filter(e => !e.dead);
 }
 
