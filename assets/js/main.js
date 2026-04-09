@@ -8,17 +8,30 @@ let gameOver = false;
 
 // --- OBJETOS Y ARREGLOS ---
 const player = {
-    x: 100, y: 100, 
+    x: 385, y: 285, // <-- ¡Cambiado! (Antes era 100, 100) Ahora aparece en el centro
     width: 30, height: 30, 
     speed: 4, 
     health: 100,
     color: '#1e90ff' 
 };
 
+// --- MAPA DE OBSTÁCULOS (AMPLIADO) ---
 const walls = [
+    // Muros centrales originales
     { x: 200, y: 150, width: 50, height: 300, color: '#747d8c' },
     { x: 550, y: 150, width: 50, height: 300, color: '#747d8c' },
-    { x: 350, y: 50,  width: 100, height: 50, color: '#747d8c' }
+    { x: 350, y: 50,  width: 100, height: 50, color: '#747d8c' },
+    
+    // NUEVOS OBSTÁCULOS:
+    // Bloques en las esquinas para cobertura extrema
+    { x: 50, y: 50, width: 70, height: 70, color: '#747d8c' },   // Superior Izquierda
+    { x: 680, y: 50, width: 70, height: 70, color: '#747d8c' },  // Superior Derecha
+    { x: 50, y: 480, width: 70, height: 70, color: '#747d8c' },  // Inferior Izquierda
+    { x: 680, y: 480, width: 70, height: 70, color: '#747d8c' }, // Inferior Derecha
+    
+    // Muros laterales pegados a los bordes
+    { x: 0, y: 280, width: 100, height: 40, color: '#747d8c' },  // Centro Izquierda
+    { x: 700, y: 280, width: 100, height: 40, color: '#747d8c' } // Centro Derecha
 ];
 
 const turrets = [
@@ -33,7 +46,6 @@ const turrets = [
     }
 ];
 
-// Usamos 'let' para poder filtrarlos y limpiarlos fácilmente más adelante
 let bullets = []; 
 let enemyBullets = []; 
 let enemies = [];
@@ -73,7 +85,7 @@ canvas.addEventListener('mousedown', e => {
         vx: Math.cos(angle) * 10,
         vy: Math.sin(angle) * 10,
         color: '#00d8d6',
-        dead: false // Bandera de limpieza
+        dead: false 
     });
 });
 
@@ -94,12 +106,12 @@ setInterval(() => {
         x: ex, y: ey,
         width: 30, height: 30,
         speed: 2,
-        color: '#ffa502', // Empiezan naranjas (Tranquilos)
+        color: '#ffa502',
         dead: false,
-        state: 'wander', // Estados: 'wander' (pasear) o 'pursue' (perseguir)
+        state: 'wander',
         wanderAngle: Math.random() * Math.PI * 2,
         lastWanderChange: Date.now(),
-        detectionRadius: 250 // Qué tan cerca debes estar para que te vean
+        detectionRadius: 250 
     });
 }, 1500);
 
@@ -176,25 +188,22 @@ function update() {
         if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) b.dead = true;
     }
 
-    // 3. ACTUALIZAR ENEMIGOS (IA de Visión y Fuego Amigo)
+    // 3. ACTUALIZAR ENEMIGOS
     for (let i = 0; i < enemies.length; i++) {
         let e = enemies[i];
         if (e.dead) continue;
 
-        // Calcular distancia al jugador
         const distToPlayer = Math.hypot((player.x + player.width/2) - (e.x + e.width/2), (player.y + player.height/2) - (e.y + e.height/2));
         let angle;
 
-        // LÓGICA DE VISIÓN
         if (distToPlayer < e.detectionRadius) {
             e.state = 'pursue';
-            e.color = '#ff4757'; // Rojo: Te está persiguiendo
+            e.color = '#ff4757'; 
             angle = Math.atan2((player.y + player.height/2) - (e.y + e.height/2), (player.x + player.width/2) - (e.x + e.width/2));
         } else {
             e.state = 'wander';
-            e.color = '#ffa502'; // Naranja: Paseando tranquilamente
+            e.color = '#ffa502'; 
             
-            // Cambia de dirección cada 2 segundos
             if (Date.now() - e.lastWanderChange > 2000) {
                 e.wanderAngle = Math.random() * Math.PI * 2;
                 e.lastWanderChange = Date.now();
@@ -211,9 +220,8 @@ function update() {
             if (checkCollision({x: e.x, y: eNextY, width: e.width, height: e.height}, wall)) eCanMoveY = false;
         }
 
-        // Si choca contra la pared mientras pasea, se da la vuelta
         if ((!eCanMoveX || !eCanMoveY) && e.state === 'wander') {
-            e.wanderAngle += Math.PI; // Gira 180 grados
+            e.wanderAngle += Math.PI; 
         }
 
         if (eCanMoveX) e.x = eNextX;
@@ -222,18 +230,15 @@ function update() {
         ctx.fillStyle = e.color;
         ctx.fillRect(e.x, e.y, e.width, e.height);
 
-        // FUEGO AMIGO: Enemigos vs Enemigos (Se matan entre ellos)
         for (let k = 0; k < enemies.length; k++) {
             if (i !== k && !enemies[k].dead && checkCollision(e, enemies[k])) {
                 e.dead = true;
                 enemies[k].dead = true;
-                // Te damos puntos si logras que choquen entre ellos
                 score += 15; 
                 scoreUI.textContent = score;
             }
         }
 
-        // Enemigo vs Balas del Jugador
         for (let b of bullets) {
             if (!b.dead && checkCollision(e, b)) {
                 e.dead = true;
@@ -243,7 +248,6 @@ function update() {
             }
         }
 
-        // Enemigo vs Jugador
         if (checkCollision(e, player)) {
             player.health -= 25;
             healthUI.textContent = player.health;
@@ -283,7 +287,6 @@ function update() {
         ctx.restore();
     }
 
-    // Mover balas de la torreta
     for (let eb of enemyBullets) {
         eb.x += eb.vx;
         eb.y += eb.vy;
@@ -293,12 +296,11 @@ function update() {
 
         for (let wall of walls) if (checkCollision(eb, wall)) eb.dead = true;
 
-        // FUEGO AMIGO: Las balas de la torreta matan a los enemigos
         for (let e of enemies) {
             if (!e.dead && checkCollision(eb, e)) {
                 eb.dead = true;
                 e.dead = true;
-                score += 5; // Puntos de bonificación por fuego amigo
+                score += 5; 
                 scoreUI.textContent = score;
             }
         }
@@ -313,16 +315,23 @@ function update() {
         if (eb.x < 0 || eb.x > canvas.width || eb.y < 0 || eb.y > canvas.height) eb.dead = true;
     }
 
-    // 5. DIBUJAR PAREDES
+    // 5. DIBUJAR PAREDES (Con un toque de diseño 3D simulado)
     for (let wall of walls) {
+        // Color principal del muro
         ctx.fillStyle = wall.color;
         ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+        
+        // Efecto de borde para que resalten más y no se vean tan planos
         ctx.strokeStyle = '#2f3542';
         ctx.lineWidth = 2;
         ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
+        
+        // Pequeño brillo en la parte superior para darles volumen
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.fillRect(wall.x, wall.y, wall.width, 5);
     }
 
-    // 6. LIMPIEZA DE OBJETOS MUERTOS (Mejor práctica de rendimiento)
+    // 6. LIMPIEZA
     bullets = bullets.filter(b => !b.dead);
     enemyBullets = enemyBullets.filter(eb => !eb.dead);
     enemies = enemies.filter(e => !e.dead);
