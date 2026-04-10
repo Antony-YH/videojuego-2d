@@ -8,7 +8,7 @@ const assets = {
     turretBase: new Image(),
     turretGun: new Image(),
     rockTexture: new Image(),
-    background: new Image() // 🔥 NUEVO: Imagen de fondo
+    background: new Image()
 };
 
 assets.player.src = './assets/img/player.png';
@@ -16,33 +16,33 @@ assets.enemy.src = './assets/img/enemy.png';
 assets.turretBase.src = './assets/img/turret_base.png';
 assets.turretGun.src = './assets/img/turret_gun.png';
 assets.rockTexture.src = './assets/img/rock_texture.png';
-assets.background.src = './assets/img/background.png'; // 🔥 Ruta del fondo
+assets.background.src = './assets/img/background.png';
 
-let rockPattern = null; 
+let rockPattern = null;
 
 // --- ESTADOS DEL JUEGO ---
-let gameStarted = false; 
+let gameStarted = false;
 let score = 0;
-let scoreAtLevelStart = 0; 
+let scoreAtLevelStart = 0;
 let gameOver = false;
 let gameWon = false;
 let level = 1;
 const MAX_LEVEL = 10;
-let scoreTarget = 100; 
+let scoreTarget = 100;
 let levelTransition = false;
-let transitionTimer = 0; 
+let transitionTimer = 0;
 
 // --- FÍSICAS Y CONSTANTES ---
 const TWO_PI = Math.PI * 2;
-const GRAVITY = 0.05;  
-const FRICTION = 0.96; 
+const GRAVITY = 0.05;
+const FRICTION = 0.96;
 
 // --- MAPA ESTÁTICO ---
 const rocks = [
-    { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },      
-    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    
-    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    
-    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    
+    { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },
+    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },
+    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },
+    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },
     { x: 150, y: 40, width: 80, height: 100, color: '#A0522D' },
     { x: 420, y: 40, width: 140, height: 80, color: '#A0522D' },
     { x: 750, y: 40, width: 70, height: 130, color: '#A0522D' },
@@ -56,16 +56,16 @@ const rocks = [
 // --- FUNCIONES DE APOYO ---
 function spawnTurrets() {
     let newTurrets = [];
-    let maxTurrets = 2 + Math.floor(level / 2); 
+    let maxTurrets = 2 + Math.floor(level / 2);
     let availableIslands = [];
-    for(let i = 4; i < rocks.length; i++) if (rocks[i].y > 40) availableIslands.push(rocks[i]);
+    for (let i = 4; i < rocks.length; i++) if (rocks[i].y > 40) availableIslands.push(rocks[i]);
     availableIslands.sort(() => Math.random() - 0.5);
     let numTurrets = Math.min(maxTurrets, availableIslands.length);
     for (let i = 0; i < numTurrets; i++) {
         let island = availableIslands[i];
         let tw = 50, th = 30;
         let tx = island.x + (island.width / 2) - (tw / 2);
-        let ty = island.y - th + 5; 
+        let ty = island.y - th + 5;
         newTurrets.push({ x: tx, y: ty, width: tw, height: th, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 0 });
     }
     return newTurrets;
@@ -79,10 +79,10 @@ function checkCollision(r1, r2) {
 function getRandomSafePosition(objWidth, objHeight) {
     let safe = false, tryX, tryY;
     while (!safe) {
-        tryX = Math.random() * (canvas.width - objWidth - 100) + 50; 
-        tryY = Math.random() * (canvas.height - objHeight - 150) + 75; 
+        tryX = Math.random() * (canvas.width - objWidth - 100) + 50;
+        tryY = Math.random() * (canvas.height - objHeight - 150) + 75;
         let testBox = { x: tryX, y: tryY, width: objWidth, height: objHeight };
-        safe = true; 
+        safe = true;
         for (let i = 0; i < rocks.length; i++) if (checkCollision(testBox, rocks[i])) safe = false;
         for (let i = 0; i < turrets.length; i++) if (checkCollision(testBox, turrets[i])) safe = false;
     }
@@ -90,15 +90,15 @@ function getRandomSafePosition(objWidth, objHeight) {
 }
 
 // --- JUGADOR ---
-const startPos = getRandomSafePosition(60, 35); 
+const startPos = getRandomSafePosition(60, 35);
 const player = {
-    x: startPos.x, y: startPos.y, width: 60, height: 35, vx: 0, vy: 0, 
+    x: startPos.x, y: startPos.y, width: 60, height: 35, vx: 0, vy: 0,
     thrust: -0.14, speed: 0.08, health: 100, maxHealth: 100, color: '#3498db', aimAngle: 0, img: assets.player
 };
 
-let bullets = []; 
+let bullets = [];
 let enemies = [];
-let rotorFrame = 0; 
+let rotorFrame = 0;
 const keys = { w: false, a: false, s: false, d: false };
 
 window.addEventListener('keydown', e => { if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = true; });
@@ -106,11 +106,11 @@ window.addEventListener('keyup', e => { if (e.key.toLowerCase() in keys) keys[e.
 
 canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;    
-    const scaleY = canvas.height / rect.height;  
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
     const mouseX = (e.clientX - rect.left) * scaleX;
     const mouseY = (e.clientY - rect.top) * scaleY;
-    player.aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
+    player.aimAngle = Math.atan2(mouseY - (player.y + player.height / 2), mouseX - (player.x + player.width / 2));
 });
 
 canvas.addEventListener('mousedown', e => {
@@ -118,47 +118,47 @@ canvas.addEventListener('mousedown', e => {
     const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
     const mouseX = (e.clientX - rect.left) * scaleX, mouseY = (e.clientY - rect.top) * scaleY;
 
-    if (!gameStarted) { if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 50 && mouseY < canvas.height/2 + 100) gameStarted = true; return; }
+    if (!gameStarted) { if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 50 && mouseY < canvas.height / 2 + 100) gameStarted = true; return; }
     if (gameOver) {
-        if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 20 && mouseY < canvas.height/2 + 70) restartLevel();
-        if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 90 && mouseY < canvas.height/2 + 140) resetGame();
+        if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 20 && mouseY < canvas.height / 2 + 70) restartLevel();
+        if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 90 && mouseY < canvas.height / 2 + 140) resetGame();
         return;
     }
-    if (gameWon) { if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 60 && mouseY < canvas.height/2 + 110) resetGame(); return; }
+    if (gameWon) { if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 60 && mouseY < canvas.height / 2 + 110) resetGame(); return; }
     if (levelTransition) return;
 
-    bullets.push({ x: player.x + player.width/2, y: player.y + player.height/2, width: 8, height: 6, vx: Math.cos(player.aimAngle) * 5, vy: Math.sin(player.aimAngle) * 5, color: '#f1c40f', dead: false, isEnemyBullet: false });
+    bullets.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, width: 8, height: 6, vx: Math.cos(player.aimAngle) * 5, vy: Math.sin(player.aimAngle) * 5, color: '#f1c40f', dead: false, isEnemyBullet: false });
 });
 
 function restartLevel() {
     score = scoreAtLevelStart; player.health = player.maxHealth; gameOver = false;
-    bullets.length = 0; enemies.length = 0; turrets = spawnTurrets(); 
+    bullets.length = 0; enemies.length = 0; turrets = spawnTurrets();
     let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; player.vx = 0; player.vy = 0; update();
 }
 
 function resetGame() {
-    level = 1; scoreTarget = 100; scoreAtLevelStart = 0; score = 0; player.health = player.maxHealth; 
+    level = 1; scoreTarget = 100; scoreAtLevelStart = 0; score = 0; player.health = player.maxHealth;
     gameOver = false; gameWon = false; gameStarted = true; bullets.length = 0; enemies.length = 0; turrets = spawnTurrets();
     let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; player.vx = 0; player.vy = 0; update();
 }
 
 setInterval(() => {
-    if (!gameStarted || gameOver || gameWon || levelTransition || enemies.length >= (2 + Math.floor(level / 2))) return; 
+    if (!gameStarted || gameOver || gameWon || levelTransition || enemies.length >= (2 + Math.floor(level / 2))) return;
     let spawn = getRandomSafePosition(60, 35);
     enemies.push({ x: spawn.x, y: spawn.y, width: 60, height: 35, vx: 0, vy: 0, speed: 0.06 * (1 + level * 0.05), color: '#f1c40f', dead: false, state: 'patrol', patrolDir: Math.random() < 0.5 ? 1 : -1, shootCooldown: 0, img: assets.enemy });
-}, 3000); 
+}, 3000);
 
 function drawHeliSide(obj, isFacingRight) {
     ctx.save();
-    ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
+    ctx.translate(obj.x + obj.width / 2, obj.y + obj.height / 2);
     if (obj.state === 'attack') { ctx.fillStyle = '#ff4757'; ctx.font = 'bold 24px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('!', 0, -25); }
     ctx.rotate(obj.vx * 0.05);
     if (isFacingRight) ctx.scale(-1, 1);
     if (obj.img && obj.img.complete && obj.img.naturalWidth > 0) {
-        ctx.drawImage(obj.img, -obj.width/2, -obj.height/2, obj.width, obj.height);
+        ctx.drawImage(obj.img, -obj.width / 2, -obj.height / 2, obj.width, obj.height);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-        let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3; 
-        ctx.fillRect(-rotorWidth/2, -obj.height/2, rotorWidth, 3);
+        let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3;
+        ctx.fillRect(-rotorWidth / 2, -obj.height / 2, rotorWidth, 3);
     } else {
         ctx.fillStyle = obj.color; ctx.beginPath(); ctx.ellipse(5, 0, 25, 15, 0, 0, TWO_PI); ctx.fill();
     }
@@ -180,19 +180,19 @@ function drawHUD() {
 
 function renderRocks() {
     if (!rockPattern && assets.rockTexture.complete && assets.rockTexture.naturalWidth > 0) rockPattern = ctx.createPattern(assets.rockTexture, 'repeat');
-    for (let i = 0; i < rocks.length; i++) { 
+    for (let i = 0; i < rocks.length; i++) {
         let r = rocks[i];
         ctx.save();
         if (rockPattern) {
             const matrix = new DOMMatrix();
-            const escala = 0.3; 
+            const escala = 0.3;
             matrix.translateSelf(r.x, r.y);
             matrix.scaleSelf(escala, escala);
             rockPattern.setTransform(matrix);
             ctx.fillStyle = rockPattern;
-            ctx.fillRect(r.x, r.y, r.width, r.height); 
+            ctx.fillRect(r.x, r.y, r.width, r.height);
         } else {
-            ctx.fillStyle = r.color; ctx.fillRect(r.x, r.y, r.width, r.height); 
+            ctx.fillStyle = r.color; ctx.fillRect(r.x, r.y, r.width, r.height);
         }
         ctx.restore();
         ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(r.x, r.y + r.height - 5, r.width, 5); ctx.fillRect(r.x + r.width - 5, r.y, 5, r.height);
@@ -208,26 +208,26 @@ function drawStartScreen() {
     }
     renderRocks();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#f1c40f'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('COMBATE EN CAVERNAS', canvas.width/2, canvas.height/2 - 60);
-    ctx.fillStyle = '#ecf0f1'; ctx.font = '32px "VT323", monospace'; ctx.fillText('Teclas WASD: Moverse | Ratón: Disparar', canvas.width/2, canvas.height/2);
-    ctx.fillStyle = '#2ecc71'; ctx.fillRect(canvas.width/2 - 140, canvas.height/2 + 70, 280, 50);
-    ctx.fillStyle = '#fff'; ctx.font = '36px "VT323", monospace'; ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 106);
+    ctx.fillStyle = '#f1c40f'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('COMBATE EN LAS CAVERNAS', canvas.width / 2, canvas.height / 2 - 60);
+    ctx.fillStyle = '#ecf0f1'; ctx.font = '32px "VT323", monospace'; ctx.fillText('Teclas W A S D: Moverse | Ratón: Disparar', canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = '#2ecc71'; ctx.fillRect(canvas.width / 2 - 140, canvas.height / 2 + 70, 280, 50);
+    ctx.fillStyle = '#fff'; ctx.font = '36px "VT323", monospace'; ctx.fillText('INICIAR JUEGO', canvas.width / 2, canvas.height / 2 + 106);
 }
 
 function update() {
     if (!gameStarted) { drawStartScreen(); requestAnimationFrame(update); return; }
     if (gameOver) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#e74c3c'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width/2, canvas.height/2 - 40);
-        ctx.fillStyle = '#f39c12'; ctx.fillRect(canvas.width/2-140, canvas.height/2+20, 280, 50);
-        ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('REINTENTAR NIVEL', canvas.width/2, canvas.height/2+55); 
-        ctx.fillStyle = '#c0392b'; ctx.fillRect(canvas.width/2-140, canvas.height/2+90, 280, 50); ctx.fillStyle = '#fff'; ctx.fillText('REINICIAR DESDE CERO', canvas.width/2, canvas.height/2+125);
+        ctx.fillStyle = '#e74c3c'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width / 2, canvas.height / 2 - 40);
+        ctx.fillStyle = '#f39c12'; ctx.fillRect(canvas.width / 2 - 140, canvas.height / 2 + 20, 280, 50);
+        ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('REINTENTAR NIVEL', canvas.width / 2, canvas.height / 2 + 55);
+        ctx.fillStyle = '#c0392b'; ctx.fillRect(canvas.width / 2 - 140, canvas.height / 2 + 90, 280, 50); ctx.fillStyle = '#fff'; ctx.fillText('REINICIAR DESDE CERO', canvas.width / 2, canvas.height / 2 + 125);
         return;
     }
     if (gameWon) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.9)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#2ecc71'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 40);
-        ctx.fillStyle = '#27ae60'; ctx.fillRect(canvas.width/2-140, canvas.height/2+60, 280, 50); ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('VOLVER A JUGAR', canvas.width/2, canvas.height/2+95);
+        ctx.fillStyle = '#2ecc71'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width / 2, canvas.height / 2 - 40);
+        ctx.fillStyle = '#27ae60'; ctx.fillRect(canvas.width / 2 - 140, canvas.height / 2 + 60, 280, 50); ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('VOLVER A JUGAR', canvas.width / 2, canvas.height / 2 + 95);
         return;
     }
     if (score >= scoreTarget && !levelTransition && !gameWon) {
@@ -236,16 +236,16 @@ function update() {
     if (levelTransition) {
         ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#2ecc71'; ctx.font = '70px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡NIVEL SUPERADO!', canvas.width/2, canvas.height/2 - 30);
-        ctx.fillStyle = '#f1c40f'; ctx.font = '34px "VT323", monospace'; ctx.fillText(`Preparando Nivel ${level + 1}...`, canvas.width/2, canvas.height/2 + 30);
-        let progress = 1 - (transitionTimer / 300); ctx.fillStyle = '#555'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300, 15);
-        ctx.fillStyle = '#3498db'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300 * progress, 15);
+        ctx.fillStyle = '#2ecc71'; ctx.font = '70px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡NIVEL SUPERADO!', canvas.width / 2, canvas.height / 2 - 30);
+        ctx.fillStyle = '#f1c40f'; ctx.font = '34px "VT323", monospace'; ctx.fillText(`Preparando Nivel ${level + 1}...`, canvas.width / 2, canvas.height / 2 + 30);
+        let progress = 1 - (transitionTimer / 300); ctx.fillStyle = '#555'; ctx.fillRect(canvas.width / 2 - 150, canvas.height / 2 + 70, 300, 15);
+        ctx.fillStyle = '#3498db'; ctx.fillRect(canvas.width / 2 - 150, canvas.height / 2 + 70, 300 * progress, 15);
         transitionTimer--;
         if (transitionTimer <= 0) { levelTransition = false; level++; scoreTarget += level * 100; scoreAtLevelStart = score; player.health = player.maxHealth; turrets = spawnTurrets(); let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; }
-        requestAnimationFrame(update); return; 
+        requestAnimationFrame(update); return;
     }
 
-    requestAnimationFrame(update); 
+    requestAnimationFrame(update);
 
     // 🔥 DIBUJAR FONDO 🔥
     if (assets.background.complete && assets.background.naturalWidth > 0) {
@@ -260,63 +260,67 @@ function update() {
     let nX = player.x + player.vx, nY = player.y + player.vy;
     let hX = false, hY = false;
     for (let i = 0; i < rocks.length; i++) {
-        if (checkCollision({x: nX, y: player.y, width: player.width, height: player.height}, rocks[i])) hX = true;
-        if (checkCollision({x: player.x, y: nY, width: player.width, height: player.height}, rocks[i])) hY = true;
+        if (checkCollision({ x: nX, y: player.y, width: player.width, height: player.height }, rocks[i])) hX = true;
+        if (checkCollision({ x: player.x, y: nY, width: player.width, height: player.height }, rocks[i])) hY = true;
     }
     if (hX) player.vx = 0; else player.x = nX;
     if (hY) { if (Math.abs(player.vy) > 1.5) player.health -= 10; player.vy = 0; if (player.health <= 0) gameOver = true; } else player.y = nY;
 
-    for (let i = 0; i < enemies.length; i++) { 
-        let e = enemies[i]; if (e.dead) continue; 
-        let dx = player.x - e.x, dy = player.y - e.y, distSq = dx*dx + dy*dy;
-        if (distSq < 90000) e.state = 'attack'; else if (distSq > 250000) e.state = 'patrol'; 
-        e.vy += GRAVITY; 
+    for (let i = 0; i < enemies.length; i++) {
+        let e = enemies[i]; if (e.dead) continue;
+        let dx = player.x - e.x, dy = player.y - e.y, distSq = dx * dx + dy * dy;
+        if (distSq < 90000) e.state = 'attack'; else if (distSq > 250000) e.state = 'patrol';
+        e.vy += GRAVITY;
         if (e.state === 'patrol') { e.vx += e.patrolDir * (e.speed * 0.6); e.vy -= GRAVITY * 0.9; }
-        else { if (e.y > player.y - 20) e.vy += player.thrust * 0.8; if (e.x < player.x) e.vx += e.speed * 0.5; if (e.x > player.x) e.vx -= e.speed * 0.5;
-            e.shootCooldown--; if (e.shootCooldown <= 0) { 
+        else {
+            if (e.y > player.y - 20) e.vy += player.thrust * 0.8; if (e.x < player.x) e.vx += e.speed * 0.5; if (e.x > player.x) e.vx -= e.speed * 0.5;
+            e.shootCooldown--; if (e.shootCooldown <= 0) {
                 let a = Math.atan2(dy, dx), bSpd = 2.5 + (level * 0.2);
-                bullets.push({ x: e.x+30, y: e.y+15, width: 8, height: 6, vx: Math.cos(a)*bSpd, vy: Math.sin(a)*bSpd, color: '#e74c3c', dead: false, isEnemyBullet: true });
-                e.shootCooldown = Math.max(60, 160 - (level*6)); 
-            } 
+                bullets.push({ x: e.x + 30, y: e.y + 15, width: 8, height: 6, vx: Math.cos(a) * bSpd, vy: Math.sin(a) * bSpd, color: '#e74c3c', dead: false, isEnemyBullet: true });
+                e.shootCooldown = Math.max(60, 160 - (level * 6));
+            }
         }
         e.vx *= FRICTION; e.vy *= FRICTION; let enX = e.x + e.vx, enY = e.y + e.vy;
         let ehX = false, ehY = false;
-        for (let j = 0; j < rocks.length; j++) { if (checkCollision({x: enX, y: e.y, width: e.width, height: e.height}, rocks[j])) ehX = true; if (checkCollision({x: e.x, y: enY, width: e.width, height: e.height}, rocks[j])) ehY = true; }
-        if (ehX) { e.vx *= -0.5; e.patrolDir *= -1; } else e.x = enX; if (ehY) e.vy = 0; else e.y = enY; 
+        for (let j = 0; j < rocks.length; j++) { if (checkCollision({ x: enX, y: e.y, width: e.width, height: e.height }, rocks[j])) ehX = true; if (checkCollision({ x: e.x, y: enY, width: e.width, height: e.height }, rocks[j])) ehY = true; }
+        if (ehX) { e.vx *= -0.5; e.patrolDir *= -1; } else e.x = enX; if (ehY) e.vy = 0; else e.y = enY;
     }
 
-    for (let i = 0; i < turrets.length; i++) { 
-        let t = turrets[i]; if (t.dead) continue; 
-        let tCX = t.x + t.width/2, tCY = t.y + t.height/2, dx = (player.x + player.width/2) - tCX, dy = (player.y + player.height/2) - tCY, dSq = dx*dx + dy*dy;
-        if (dSq < t.rangeSq) { t.color = '#c0392b'; t.aimAngle = Math.atan2(dy, dx); t.cooldown--;
-            if (t.cooldown <= 0) { 
+    for (let i = 0; i < turrets.length; i++) {
+        let t = turrets[i]; if (t.dead) continue;
+        let tCX = t.x + t.width / 2, tCY = t.y + t.height / 2, dx = (player.x + player.width / 2) - tCX, dy = (player.y + player.height / 2) - tCY, dSq = dx * dx + dy * dy;
+        if (dSq < t.rangeSq) {
+            t.color = '#c0392b'; t.aimAngle = Math.atan2(dy, dx); t.cooldown--;
+            if (t.cooldown <= 0) {
                 let bSpd = 2.5 + (level * 0.15);
-                bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle)*bSpd, vy: Math.sin(t.aimAngle)*bSpd, color: '#e84118', dead: false, isEnemyBullet: true });
-                t.cooldown = Math.max(80, 180 - (level*5)); 
-            } 
+                bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle) * bSpd, vy: Math.sin(t.aimAngle) * bSpd, color: '#e84118', dead: false, isEnemyBullet: true });
+                t.cooldown = Math.max(80, 180 - (level * 5));
+            }
         } else { t.color = '#555'; t.aimAngle += 0.02; }
         if (assets.turretBase.complete) ctx.drawImage(assets.turretBase, t.x, t.y, t.width, t.height);
         ctx.save(); ctx.translate(tCX, tCY); ctx.rotate(t.aimAngle);
-        if (assets.turretGun.complete) ctx.drawImage(assets.turretGun, -5, -8, 35, 16); ctx.restore(); 
+        if (assets.turretGun.complete) ctx.drawImage(assets.turretGun, -5, -8, 35, 16); ctx.restore();
     }
 
-    for (let i = 0; i < bullets.length; i++) { 
+    for (let i = 0; i < bullets.length; i++) {
         let b = bullets[i]; if (b.dead) continue;
-        b.x += b.vx; b.y += b.vy; ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = b.color; ctx.fillStyle = '#ffb743'; 
+        b.x += b.vx; b.y += b.vy; ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = b.color; ctx.fillStyle = '#ffb743';
         if (!b.isEnemyBullet) { ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx)); ctx.fillRect(-6, -2, 12, 4); }
         else { ctx.beginPath(); ctx.arc(b.x, b.y, (b.color === '#e84118' ? 5 : 3.5), 0, TWO_PI); ctx.fill(); }
         ctx.restore();
         for (let j = 0; j < rocks.length; j++) if (checkCollision(b, rocks[j])) b.dead = true;
         if (b.isEnemyBullet) { if (checkCollision(b, player)) { b.dead = true; player.health -= 15; if (player.health <= 0) gameOver = true; } }
-        else { for (let j = 0; j < enemies.length; j++) if (!enemies[j].dead && checkCollision(b, enemies[j])) { b.dead = true; enemies[j].dead = true; score += 20; }
-            for (let j = 0; j < turrets.length; j++) if (!turrets[j].dead && checkCollision(b, turrets[j])) { b.dead = true; turrets[j].health -= 10; if (turrets[j].health <= 0) { turrets[j].dead = true; score += 50; } } }
-        if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) b.dead = true; 
+        else {
+            for (let j = 0; j < enemies.length; j++) if (!enemies[j].dead && checkCollision(b, enemies[j])) { b.dead = true; enemies[j].dead = true; score += 20; }
+            for (let j = 0; j < turrets.length; j++) if (!turrets[j].dead && checkCollision(b, turrets[j])) { b.dead = true; turrets[j].health -= 10; if (turrets[j].health <= 0) { turrets[j].dead = true; score += 50; } }
+        }
+        if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) b.dead = true;
     }
 
     renderRocks();
     for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) drawHeliSide(enemies[i], enemies[i].vx >= 0);
     drawHeliSide(player, Math.abs(player.aimAngle) < Math.PI / 2);
-    drawHUD(); 
+    drawHUD();
     for (let i = bullets.length - 1; i >= 0; i--) if (bullets[i].dead) bullets.splice(i, 1);
     for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
     for (let i = turrets.length - 1; i >= 0; i--) if (turrets[i].dead) turrets.splice(i, 1);
