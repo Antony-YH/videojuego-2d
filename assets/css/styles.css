@@ -1,19 +1,29 @@
 body {
-    background-color: #050505;
-    color: #e0e0e0;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    overflow: hidden;
+    background-color: #0f0f0f !important; /* Fondo casi negro */
+    /* Degradado sutil para darle profundidad al fondo de la web */
+    background-image: radial-gradient(circle, #1a1a1a 0%, #000000 100%);
 }
 
-.header {
-    background-color: #111;
-    padding: 15px;
-    border-bottom: 3px solid #d35400;
+/* Clase para aplicar la fuente retro a elementos HTML */
+.retro-text {
+    font-family: 'VT323', monospace;
+    letter-spacing: 2px;
+}
+
+/* Marco exterior simulando el plástico de la maquinita arcade */
+.arcade-container {
+    background-color: #222;
+    border: 6px solid #444;
+    border-top-color: #555;
+    border-left-color: #555;
+    border-bottom-color: #111;
+    border-right-color: #111;
 }
 
 #gameCanvas {
     background-color: #080d17;
-
+    
+    /* Scanlines (Líneas de monitor viejo) */
     background-image: repeating-linear-gradient(
         0deg,
         transparent,
@@ -21,15 +31,28 @@ body {
         rgba(0, 0, 0, 0.4) 2px,
         rgba(0, 0, 0, 0.4) 4px
     );
-
-    border: 4px solid #8B4513;
-    border-radius: 10px;
+    
+    border: 4px solid #d35400; /* Borde naranja caverna */
     cursor: crosshair;
     display: block;
-    margin: 20px auto;
+    margin: 0 auto;
 
-    /* 🔥 NUEVO: glow */
+    /* Glow de la pantalla arcade */
     box-shadow: 
         0 0 20px rgba(255, 140, 0, 0.3),
-        0 0 60px rgba(255, 80, 0, 0.1);
+        0 0 60px rgba(255, 80, 0, 0.1),
+        inset 0 0 30px rgba(0, 0, 0, 0.8); /* Sombra interior para dar profundidad */
+}
+
+/* Animación de parpadeo clásica de Arcade */
+.blink {
+    animation: blinker 1s linear infinite;
+}
+
+.blink-slow {
+    animation: blinker 2s linear infinite;
+}
+
+@keyframes blinker {
+    50% { opacity: 0; }
 }

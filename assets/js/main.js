@@ -138,9 +138,7 @@ canvas.addEventListener('mousedown', e => {
     }
 
     if (gameOver) {
-        // Botón: REINTENTAR NIVEL
         if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 20 && mouseY < canvas.height/2 + 70) restartLevel();
-        // Botón: REINICIAR DESDE CERO
         if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 && mouseY > canvas.height/2 + 90 && mouseY < canvas.height/2 + 140) resetGame();
         return;
     }
@@ -162,17 +160,12 @@ canvas.addEventListener('mousedown', e => {
     });
 });
 
-// --- FUNCIONES DE REINICIO CORREGIDAS ---
 function restartLevel() {
-    score = scoreAtLevelStart; 
-    player.health = player.maxHealth; 
-    gameOver = false;
-    bullets.length = 0; 
-    enemies.length = 0; 
-    turrets = spawnTurrets(); 
+    score = scoreAtLevelStart; player.health = player.maxHealth; gameOver = false;
+    bullets.length = 0; enemies.length = 0; turrets = spawnTurrets(); 
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
-    update(); // ¡CORRECCIÓN! Esto arranca el motor del juego de nuevo
+    update(); 
 }
 
 function resetGame() {
@@ -181,7 +174,7 @@ function resetGame() {
     bullets.length = 0; enemies.length = 0; turrets = spawnTurrets();
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
-    update(); // ¡CORRECCIÓN! Esto arranca el motor del juego de nuevo
+    update(); 
 }
 
 setInterval(() => {
@@ -205,7 +198,10 @@ function drawHeliSide(obj, isFacingRight) {
     ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
 
     if (obj.state === 'attack') {
-        ctx.fillStyle = '#ff4757'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center'; ctx.fillText('!', 0, -25);
+        ctx.fillStyle = '#ff4757'; 
+        ctx.font = '30px "VT323", monospace'; // Fuente Retro
+        ctx.textAlign = 'center'; 
+        ctx.fillText('!', 0, -25);
     }
 
     ctx.rotate(obj.vx * 0.05);
@@ -226,10 +222,19 @@ function drawHeliSide(obj, isFacingRight) {
 
 function drawHUD() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fillRect(0, 0, canvas.width, 40);
-    ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
-    ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 20px Arial'; ctx.textAlign = 'left'; ctx.fillText(`PUNTOS: ${score}`, 20, 27);
-    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 27);
-    ctx.textAlign = 'right'; ctx.fillText('VIDA:', canvas.width - 170, 27);
+    ctx.strokeStyle = '#d35400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
+    
+    ctx.fillStyle = '#f1c40f'; 
+    ctx.font = '28px "VT323", monospace'; // Fuente Retro
+    ctx.textAlign = 'left'; 
+    ctx.fillText(`PUNTOS: ${score}`, 20, 30);
+    
+    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; 
+    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
+    
+    ctx.textAlign = 'right'; 
+    ctx.fillText('VIDA:', canvas.width - 170, 30);
+    
     let barWidth = 140; let barX = canvas.width - 160;
     ctx.fillStyle = '#c0392b'; ctx.fillRect(barX, 10, barWidth, 20);
     let hpPerc = Math.max(0, player.health / player.maxHealth);
@@ -241,52 +246,82 @@ function drawStartScreen() {
     ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < rocks.length; i++) {
         ctx.fillStyle = rocks[i].color; ctx.fillRect(rocks[i].x, rocks[i].y, rocks[i].width, rocks[i].height);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(rocks[i].x, rocks[i].y + rocks[i].height - 5, rocks[i].width, 5);
     }
+    
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 60px Arial'; ctx.textAlign = 'center';
+    
+    ctx.fillStyle = '#f1c40f'; 
+    ctx.font = '80px "VT323", monospace'; // Fuente Retro
+    ctx.textAlign = 'center';
     ctx.fillText('COMBATE EN CAVERNAS', canvas.width/2, canvas.height/2 - 60);
-    ctx.fillStyle = '#ecf0f1'; ctx.font = '22px Arial';
+    
+    ctx.fillStyle = '#ecf0f1'; 
+    ctx.font = '32px "VT323", monospace'; // Fuente Retro
     ctx.fillText('Teclas WASD: Moverse | Ratón: Disparar', canvas.width/2, canvas.height/2);
+    
     ctx.fillStyle = '#2ecc71'; ctx.fillRect(canvas.width/2 - 140, canvas.height/2 + 70, 280, 50);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 104);
+    ctx.fillStyle = '#fff'; 
+    ctx.font = '36px "VT323", monospace'; // Fuente Retro
+    ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 106);
 }
 
 function update() {
     if (!gameStarted) { drawStartScreen(); requestAnimationFrame(update); return; }
     
-    // --- MENÚS CORREGIDOS ---
     if (gameOver) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#e74c3c'; ctx.font = 'bold 60px Arial'; ctx.textAlign = 'center'; 
+        ctx.fillStyle = '#e74c3c'; 
+        ctx.font = '80px "VT323", monospace'; 
+        ctx.textAlign = 'center'; 
         ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width/2, canvas.height/2 - 40);
         
         ctx.fillStyle = '#f39c12'; ctx.fillRect(canvas.width/2-140, canvas.height/2+20, 280, 50);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; 
-        ctx.fillText('REINTENTAR NIVEL', canvas.width/2, canvas.height/2+53); // Texto más descriptivo
+        ctx.fillStyle = '#fff'; 
+        ctx.font = '32px "VT323", monospace'; 
+        ctx.fillText('REINTENTAR NIVEL', canvas.width/2, canvas.height/2+55); 
         
         ctx.fillStyle = '#c0392b'; ctx.fillRect(canvas.width/2-140, canvas.height/2+90, 280, 50); 
-        ctx.fillStyle = '#fff'; // ¡CORRECCIÓN! Ahora el texto es blanco antes de escribirlo
-        ctx.fillText('REINICIAR DESDE CERO', canvas.width/2, canvas.height/2+123);
+        ctx.fillStyle = '#fff'; 
+        ctx.fillText('REINICIAR DESDE CERO', canvas.width/2, canvas.height/2+125);
         return;
     }
     
     if (gameWon) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.9)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#2ecc71'; ctx.font = 'bold 60px Arial'; ctx.textAlign = 'center'; ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 40);
+        ctx.fillStyle = '#2ecc71'; 
+        ctx.font = '80px "VT323", monospace'; 
+        ctx.textAlign = 'center'; 
+        ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 40);
+        
         ctx.fillStyle = '#27ae60'; ctx.fillRect(canvas.width/2-140, canvas.height/2+60, 280, 50);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial'; ctx.fillText('VOLVER A JUGAR', canvas.width/2, canvas.height/2+93);
+        ctx.fillStyle = '#fff'; 
+        ctx.font = '32px "VT323", monospace'; 
+        ctx.fillText('VOLVER A JUGAR', canvas.width/2, canvas.height/2+95);
         return;
     }
+    
     if (score >= scoreTarget && !levelTransition && !gameWon) {
         if (level < MAX_LEVEL) { levelTransition = true; transitionTimer = 300; bullets.length = 0; enemies.length = 0; keys.w = keys.a = keys.s = keys.d = false; player.vx = 0; player.vy = 0; } else { gameWon = true; }
     }
+    
     if (levelTransition) {
         ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#2ecc71'; ctx.font = 'bold 50px Arial'; ctx.textAlign = 'center'; ctx.fillText('¡NIVEL SUPERADO!', canvas.width/2, canvas.height/2 - 30);
+        
+        ctx.fillStyle = '#2ecc71'; 
+        ctx.font = '70px "VT323", monospace'; 
+        ctx.textAlign = 'center'; 
+        ctx.fillText('¡NIVEL SUPERADO!', canvas.width/2, canvas.height/2 - 30);
+        
+        ctx.fillStyle = '#f1c40f';
+        ctx.font = '34px "VT323", monospace';
+        ctx.fillText(`Preparando Nivel ${level + 1}...`, canvas.width/2, canvas.height/2 + 30);
+        
         let progress = 1 - (transitionTimer / 300); ctx.fillStyle = '#555'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300, 15);
         ctx.fillStyle = '#3498db'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300 * progress, 15);
         transitionTimer--;
+        
         if (transitionTimer <= 0) { levelTransition = false; level++; scoreTarget += level * 100; scoreAtLevelStart = score; player.health = player.maxHealth; turrets = spawnTurrets(); let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; }
         requestAnimationFrame(update); return; 
     }
@@ -349,7 +384,6 @@ function update() {
         if (t.dead) continue; 
         
         let tCX = t.x + t.width/2, tCY = t.y + t.height/2;
-        
         let dx = (player.x + player.width/2) - tCX;
         let dy = (player.y + player.height/2) - tCY;
         let distSq = dx*dx + dy*dy;
@@ -374,15 +408,24 @@ function update() {
         else { ctx.fillStyle = '#7f8c8d'; ctx.fillRect(0, -8, 30, 16); } ctx.restore(); 
     }
 
-    // ACTUALIZAR BALAS
+    // ACTUALIZAR BALAS (Efecto Neón)
     for (let i = 0; i < bullets.length; i++) { 
         let b = bullets[i];
         if (b.dead) continue;
         
         b.x += b.vx; b.y += b.vy; 
-        ctx.fillStyle = b.color; 
         
-        ctx.fillRect(b.x, b.y, b.width, b.height);
+        ctx.save();
+        ctx.shadowBlur = 12; 
+        ctx.shadowColor = b.color; 
+        ctx.fillStyle = '#ffb743'; 
+        
+        if (!b.isEnemyBullet) {
+            ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx)); ctx.fillRect(-6, -2, 12, 4);
+        } else {
+            ctx.beginPath(); let radius = (b.color === '#e84118') ? 5 : 3.5; ctx.arc(b.x, b.y, radius, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
         
         for (let j = 0; j < rocks.length; j++) if (checkCollision(b, rocks[j])) b.dead = true;
         
