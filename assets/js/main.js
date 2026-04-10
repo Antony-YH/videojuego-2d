@@ -28,9 +28,9 @@ let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0; 
 
-// --- 1. FÍSICAS GLOBALES ---
+// --- 1. FÍSICAS GLOBALES (MÁS LENTAS) ---
 const TWO_PI = Math.PI * 2;
-const GRAVITY = 0.08;  
+const GRAVITY = 0.05;  // Reducido para caer más lento
 const FRICTION = 0.96; 
 
 // --- 2. EL MAPA ---
@@ -78,14 +78,14 @@ function getRandomSafePosition(objWidth, objHeight) {
     return { x: tryX, y: tryY };
 }
 
-// --- 5. JUGADOR ---
+// --- 5. JUGADOR (MÁS LENTO) ---
 const startPos = getRandomSafePosition(60, 35); 
 const player = {
     x: startPos.x, y: startPos.y, 
     width: 60, height: 35,
     vx: 0, vy: 0, 
-    thrust: -0.20, 
-    speed: 0.12,   
+    thrust: -0.14, // Fuerza de elevación reducida
+    speed: 0.08,   // Velocidad lateral reducida
     health: 100,
     maxHealth: 100, 
     color: '#3498db', 
@@ -150,12 +150,13 @@ canvas.addEventListener('mousedown', e => {
 
     if (levelTransition) return;
 
+    // Balas del jugador más lentas
     bullets.push({
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
         width: 8, height: 6, 
-        vx: Math.cos(player.aimAngle) * 8, 
-        vy: Math.sin(player.aimAngle) * 8,
+        vx: Math.cos(player.aimAngle) * 5, // Antes era 8
+        vy: Math.sin(player.aimAngle) * 5,
         color: '#f1c40f', dead: false, isEnemyBullet: false 
     });
 });
@@ -165,7 +166,7 @@ function restartLevel() {
     bullets.length = 0; enemies.length = 0; turrets = spawnTurrets(); 
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
-    update(); 
+    update();
 }
 
 function resetGame() {
@@ -174,7 +175,7 @@ function resetGame() {
     bullets.length = 0; enemies.length = 0; turrets = spawnTurrets();
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
-    update(); 
+    update();
 }
 
 setInterval(() => {
@@ -183,25 +184,24 @@ setInterval(() => {
     if (gameOver || gameWon || levelTransition || enemies.length >= maxEnemies) return; 
     
     let spawn = getRandomSafePosition(60, 35);
-    let speedScale = 1 + (level * 0.08); 
+    let speedScale = 1 + (level * 0.05); 
     
     enemies.push({
         x: spawn.x, y: spawn.y, width: 60, height: 35, 
-        vx: 0, vy: 0, speed: 0.10 * speedScale, color: '#f1c40f', 
+        vx: 0, vy: 0, 
+        speed: 0.06 * speedScale, // Enemigos más lentos
+        color: '#f1c40f', 
         dead: false, state: 'patrol', patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0, img: assets.enemy
     });
-}, 2500); 
+}, 3000); 
 
 function drawHeliSide(obj, isFacingRight) {
     ctx.save();
     ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
 
     if (obj.state === 'attack') {
-        ctx.fillStyle = '#ff4757'; 
-        ctx.font = '30px "VT323", monospace'; // Fuente Retro
-        ctx.textAlign = 'center'; 
-        ctx.fillText('!', 0, -25);
+        ctx.fillStyle = '#ff4757'; ctx.font = 'bold 24px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('!', 0, -25);
     }
 
     ctx.rotate(obj.vx * 0.05);
@@ -209,8 +209,19 @@ function drawHeliSide(obj, isFacingRight) {
 
     if (obj.img && obj.img.complete && obj.img.naturalWidth > 0) {
         ctx.drawImage(obj.img, -obj.width/2, -obj.height/2, obj.width, obj.height);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.fillRect(-25, -obj.height/2, (rotorFrame % 3 === 0) ? 50 : 10, 3);
+        
+        // --- ANIMACIÓN DE HÉLICES MEJORADA ---
+        // Rotor principal superior
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3; // Cambia de tamaño para simular giro
+        ctx.fillRect(-rotorWidth/2, -obj.height/2, rotorWidth, 3);
+        
+        // Rotor de cola (parpadeo rápido)
+        ctx.fillStyle = (rotorFrame % 4 < 2) ? 'rgba(255, 255, 255, 0.9)' : 'transparent';
+        ctx.beginPath();
+        ctx.arc(-obj.width/2 + 5, -2, 5, 0, TWO_PI); // Ajusta la posición X e Y según tu imagen
+        ctx.fill();
+
     } else {
         ctx.fillStyle = obj.color; ctx.beginPath(); ctx.ellipse(5, 0, 25, 15, 0, 0, TWO_PI); ctx.fill();
         ctx.fillRect(-30, -3, 20, 6);
@@ -224,16 +235,9 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fillRect(0, 0, canvas.width, 40);
     ctx.strokeStyle = '#d35400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
     
-    ctx.fillStyle = '#f1c40f'; 
-    ctx.font = '28px "VT323", monospace'; // Fuente Retro
-    ctx.textAlign = 'left'; 
-    ctx.fillText(`PUNTOS: ${score}`, 20, 30);
-    
-    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; 
-    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
-    
-    ctx.textAlign = 'right'; 
-    ctx.fillText('VIDA:', canvas.width - 170, 30);
+    ctx.fillStyle = '#f1c40f'; ctx.font = '28px "VT323", monospace'; ctx.textAlign = 'left'; ctx.fillText(`PUNTOS: ${score}`, 20, 30);
+    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
+    ctx.textAlign = 'right'; ctx.fillText('VIDA:', canvas.width - 170, 30);
     
     let barWidth = 140; let barX = canvas.width - 160;
     ctx.fillStyle = '#c0392b'; ctx.fillRect(barX, 10, barWidth, 20);
@@ -250,20 +254,14 @@ function drawStartScreen() {
     }
     
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
-    ctx.fillStyle = '#f1c40f'; 
-    ctx.font = '80px "VT323", monospace'; // Fuente Retro
-    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f1c40f'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center';
     ctx.fillText('COMBATE EN CAVERNAS', canvas.width/2, canvas.height/2 - 60);
     
-    ctx.fillStyle = '#ecf0f1'; 
-    ctx.font = '32px "VT323", monospace'; // Fuente Retro
+    ctx.fillStyle = '#ecf0f1'; ctx.font = '32px "VT323", monospace';
     ctx.fillText('Teclas WASD: Moverse | Ratón: Disparar', canvas.width/2, canvas.height/2);
     
     ctx.fillStyle = '#2ecc71'; ctx.fillRect(canvas.width/2 - 140, canvas.height/2 + 70, 280, 50);
-    ctx.fillStyle = '#fff'; 
-    ctx.font = '36px "VT323", monospace'; // Fuente Retro
-    ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 106);
+    ctx.fillStyle = '#fff'; ctx.font = '36px "VT323", monospace'; ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 106);
 }
 
 function update() {
@@ -271,33 +269,19 @@ function update() {
     
     if (gameOver) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#e74c3c'; 
-        ctx.font = '80px "VT323", monospace'; 
-        ctx.textAlign = 'center'; 
-        ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width/2, canvas.height/2 - 40);
-        
+        ctx.fillStyle = '#e74c3c'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width/2, canvas.height/2 - 40);
         ctx.fillStyle = '#f39c12'; ctx.fillRect(canvas.width/2-140, canvas.height/2+20, 280, 50);
-        ctx.fillStyle = '#fff'; 
-        ctx.font = '32px "VT323", monospace'; 
-        ctx.fillText('REINTENTAR NIVEL', canvas.width/2, canvas.height/2+55); 
-        
+        ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('REINTENTAR NIVEL', canvas.width/2, canvas.height/2+55); 
         ctx.fillStyle = '#c0392b'; ctx.fillRect(canvas.width/2-140, canvas.height/2+90, 280, 50); 
-        ctx.fillStyle = '#fff'; 
-        ctx.fillText('REINICIAR DESDE CERO', canvas.width/2, canvas.height/2+125);
+        ctx.fillStyle = '#fff'; ctx.fillText('REINICIAR DESDE CERO', canvas.width/2, canvas.height/2+125);
         return;
     }
     
     if (gameWon) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.9)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#2ecc71'; 
-        ctx.font = '80px "VT323", monospace'; 
-        ctx.textAlign = 'center'; 
-        ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 40);
-        
+        ctx.fillStyle = '#2ecc71'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 40);
         ctx.fillStyle = '#27ae60'; ctx.fillRect(canvas.width/2-140, canvas.height/2+60, 280, 50);
-        ctx.fillStyle = '#fff'; 
-        ctx.font = '32px "VT323", monospace'; 
-        ctx.fillText('VOLVER A JUGAR', canvas.width/2, canvas.height/2+95);
+        ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('VOLVER A JUGAR', canvas.width/2, canvas.height/2+95);
         return;
     }
     
@@ -308,15 +292,8 @@ function update() {
     if (levelTransition) {
         ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        ctx.fillStyle = '#2ecc71'; 
-        ctx.font = '70px "VT323", monospace'; 
-        ctx.textAlign = 'center'; 
-        ctx.fillText('¡NIVEL SUPERADO!', canvas.width/2, canvas.height/2 - 30);
-        
-        ctx.fillStyle = '#f1c40f';
-        ctx.font = '34px "VT323", monospace';
-        ctx.fillText(`Preparando Nivel ${level + 1}...`, canvas.width/2, canvas.height/2 + 30);
+        ctx.fillStyle = '#2ecc71'; ctx.font = '70px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('¡NIVEL SUPERADO!', canvas.width/2, canvas.height/2 - 30);
+        ctx.fillStyle = '#f1c40f'; ctx.font = '34px "VT323", monospace'; ctx.fillText(`Preparando Nivel ${level + 1}...`, canvas.width/2, canvas.height/2 + 30);
         
         let progress = 1 - (transitionTimer / 300); ctx.fillStyle = '#555'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300, 15);
         ctx.fillStyle = '#3498db'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300 * progress, 15);
@@ -363,8 +340,9 @@ function update() {
             e.shootCooldown--; 
             if (e.shootCooldown <= 0) { 
                 let a = Math.atan2(dy, dx);
-                bullets.push({ x: e.x+30, y: e.y+15, width: 8, height: 6, vx: Math.cos(a)*5, vy: Math.sin(a)*5, color: '#e74c3c', dead: false, isEnemyBullet: true });
-                e.shootCooldown = Math.max(40, 140 - (level*6)); 
+                let bulletSpeed = 2.5 + (level * 0.2); // Balas enemigas más lentas
+                bullets.push({ x: e.x+30, y: e.y+15, width: 8, height: 6, vx: Math.cos(a)*bulletSpeed, vy: Math.sin(a)*bulletSpeed, color: '#e74c3c', dead: false, isEnemyBullet: true });
+                e.shootCooldown = Math.max(60, 160 - (level*6)); 
             } 
         }
         e.vx *= FRICTION; e.vy *= FRICTION; 
@@ -393,8 +371,9 @@ function update() {
             t.aimAngle = Math.atan2(dy, dx); 
             t.cooldown--;
             if (t.cooldown <= 0) { 
-                bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle)*6, vy: Math.sin(t.aimAngle)*6, color: '#e84118', dead: false, isEnemyBullet: true });
-                t.cooldown = Math.max(60, 150 - (level*5)); 
+                let bulletSpeed = 2.5 + (level * 0.15); // Balas torreta más lentas
+                bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle)*bulletSpeed, vy: Math.sin(t.aimAngle)*bulletSpeed, color: '#e84118', dead: false, isEnemyBullet: true });
+                t.cooldown = Math.max(80, 180 - (level*5)); 
             } 
         } else { 
             t.color = '#555'; 
@@ -408,7 +387,7 @@ function update() {
         else { ctx.fillStyle = '#7f8c8d'; ctx.fillRect(0, -8, 30, 16); } ctx.restore(); 
     }
 
-    // ACTUALIZAR BALAS (Efecto Neón)
+    // ACTUALIZAR BALAS
     for (let i = 0; i < bullets.length; i++) { 
         let b = bullets[i];
         if (b.dead) continue;
