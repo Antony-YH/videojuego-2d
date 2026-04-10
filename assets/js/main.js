@@ -1,7 +1,8 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// --- SISTEMA DE NIVELES Y TRANSICIONES ---
+// --- ESTADOS DEL JUEGO ---
+let gameStarted = false; // ¡NUEVO! Controla si estamos en la pantalla de inicio
 let score = 0;
 let scoreAtLevelStart = 0; 
 let gameOver = false;
@@ -20,10 +21,10 @@ const FRICTION = 0.96;
 
 // --- 2. EL MAPA (900x600) ---
 const rocks = [
-    { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },      // Techo (un poco más grueso para el HUD)
-    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    // Suelo
-    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Izquierda
-    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Derecha
+    { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },      
+    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    
+    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    
+    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    
     
     { x: 250, y: 150, width: 100, height: 60, color: '#A0522D' },
     { x: 550, y: 120, width: 120, height: 50, color: '#A0522D' },
@@ -72,7 +73,7 @@ const player = {
     thrust: -0.20, 
     speed: 0.12,   
     health: 100,
-    maxHealth: 100, // Añadido para calcular la barra de vida
+    maxHealth: 100, 
     color: '#3498db', 
     aimAngle: 0
 };
@@ -105,11 +106,20 @@ canvas.addEventListener('mousemove', e => {
     player.aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
 });
 
-// --- LÓGICA DE CLIC (Disparo y Botones) ---
+// --- LÓGICA DE CLIC ---
 canvas.addEventListener('mousedown', e => {
     const rect = canvas.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+
+    // Si el juego NO ha empezado (Pantalla de Inicio)
+    if (!gameStarted) {
+        if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 &&
+            mouseY > canvas.height/2 + 50 && mouseY < canvas.height/2 + 100) {
+            gameStarted = true;
+        }
+        return;
+    }
 
     if (gameOver) {
         if (mouseX > canvas.width/2 - 140 && mouseX < canvas.width/2 + 140 &&
@@ -133,6 +143,7 @@ canvas.addEventListener('mousedown', e => {
 
     if (levelTransition) return;
 
+    // Disparo normal
     bullets.push({
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
@@ -157,8 +168,6 @@ function restartLevel() {
     player.x = safeSpawn.x;
     player.y = safeSpawn.y;
     player.vx = 0; player.vy = 0;
-    
-    update(); 
 }
 
 function resetGame() {
@@ -169,6 +178,7 @@ function resetGame() {
     player.health = player.maxHealth;
     gameOver = false;
     gameWon = false;
+    gameStarted = true; // Asegurarse de que no vuelva a la pantalla de inicio
     
     bullets = [];
     enemies = [];
@@ -178,12 +188,13 @@ function resetGame() {
     player.x = safeSpawn.x;
     player.y = safeSpawn.y;
     player.vx = 0; player.vy = 0;
-    
-    update(); 
 }
 
 // --- GENERADOR DE ENEMIGOS ---
 setInterval(() => {
+    // Si el juego no ha empezado, no generamos enemigos
+    if (!gameStarted) return;
+
     let maxEnemies = 2 + Math.floor(level / 2); 
     if (gameOver || gameWon || levelTransition || enemies.length >= maxEnemies) return; 
     
@@ -238,13 +249,11 @@ function drawHeliSide(obj, isFacingRight) {
     ctx.restore();
 }
 
-// --- DIBUJO DEL HUD (NUEVO) ---
+// --- DIBUJO DEL HUD ---
 function drawHUD() {
-    // Fondo oscuro superior para legibilidad
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
     ctx.fillRect(0, 0, canvas.width, 40);
 
-    // Borde decorativo
     ctx.strokeStyle = '#8B4513';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -252,18 +261,15 @@ function drawHUD() {
     ctx.lineTo(canvas.width, 40);
     ctx.stroke();
 
-    // 1. Puntuación (Izquierda)
-    ctx.fillStyle = '#f1c40f'; // Amarillo dorado
+    ctx.fillStyle = '#f1c40f'; 
     ctx.font = 'bold 20px Arial';
     ctx.textAlign = 'left';
     ctx.fillText(`PUNTOS: ${score}`, 20, 27);
 
-    // 2. Nivel Actual (Centro)
-    ctx.fillStyle = '#ecf0f1'; // Blanco
+    ctx.fillStyle = '#ecf0f1'; 
     ctx.textAlign = 'center';
     ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL} (Meta: ${scoreTarget})`, canvas.width / 2, 27);
 
-    // 3. Barra de Vida (Derecha)
     ctx.textAlign = 'right';
     ctx.fillText('VIDA:', canvas.width - 170, 27);
 
@@ -272,24 +278,66 @@ function drawHUD() {
     let barX = canvas.width - 160;
     let barY = 10;
 
-    // Fondo rojo (Vida perdida)
     ctx.fillStyle = '#c0392b';
     ctx.fillRect(barX, barY, barWidth, barHeight);
 
-    // Frente verde (Vida actual)
     let healthPercent = player.health / player.maxHealth;
-    if (healthPercent < 0) healthPercent = 0; // Evitar que se dibuje hacia atrás
+    if (healthPercent < 0) healthPercent = 0; 
     ctx.fillStyle = '#2ecc71';
     ctx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
 
-    // Borde de la barra de vida
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
     ctx.strokeRect(barX, barY, barWidth, barHeight);
 }
 
+// --- DIBUJO DE PANTALLA DE INICIO ---
+function drawStartScreen() {
+    // Dibujamos el mapa de fondo para que se vea bonito
+    ctx.fillStyle = '#0b1320'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let rock of rocks) {
+        ctx.fillStyle = rock.color;
+        ctx.fillRect(rock.x, rock.y, rock.width, rock.height);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(rock.x, rock.y + rock.height - 5, rock.width, 5);
+        ctx.fillRect(rock.x + rock.width - 5, rock.y, 5, rock.height);
+    }
+
+    // Capa oscura encima
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Título
+    ctx.fillStyle = '#f1c40f'; 
+    ctx.font = 'bold 60px Arial'; 
+    ctx.textAlign = 'center';
+    ctx.fillText('COMBATE EN CAVERNAS', canvas.width/2, canvas.height/2 - 60);
+
+    // Controles
+    ctx.fillStyle = '#ecf0f1'; 
+    ctx.font = '22px Arial';
+    ctx.fillText('Teclas WASD: Moverse y Acelerar', canvas.width/2, canvas.height/2);
+    ctx.fillText('Ratón: Apuntar y Disparar', canvas.width/2, canvas.height/2 + 30);
+
+    // Botón
+    ctx.fillStyle = '#2ecc71'; 
+    ctx.fillRect(canvas.width/2 - 140, canvas.height/2 + 70, 280, 50);
+    ctx.fillStyle = '#fff'; 
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText('INICIAR JUEGO', canvas.width/2, canvas.height/2 + 104);
+}
+
 // --- BUCLE PRINCIPAL ---
 function update() {
+    // Si el juego no ha empezado, dibujamos la pantalla de inicio y detenemos el resto
+    if (!gameStarted) {
+        drawStartScreen();
+        requestAnimationFrame(update);
+        return;
+    }
+
     if (gameOver) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         
