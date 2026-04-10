@@ -6,13 +6,17 @@ const assets = {
     player: new Image(),
     enemy: new Image(),
     turretBase: new Image(),
-    turretGun: new Image()
+    turretGun: new Image(),
+    rockTexture: new Image() // 🔥 NUEVA IMAGEN: Textura para las rocas
 };
 
 assets.player.src = './assets/img/player.png';
 assets.enemy.src = './assets/img/enemy.png';
 assets.turretBase.src = './assets/img/turret_base.png';
 assets.turretGun.src = './assets/img/turret_gun.png';
+assets.rockTexture.src = './assets/img/rock_texture.png'; // 🔥 Carga la textura
+
+let rockPattern = null; // Variable para guardar el patrón de la textura
 
 // --- ESTADOS DEL JUEGO ---
 let gameStarted = false; 
@@ -28,35 +32,63 @@ let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0; 
 
-// --- 1. FÍSICAS GLOBALES (MÁS LENTAS) ---
+// --- 1. FÍSICAS GLOBALES ---
 const TWO_PI = Math.PI * 2;
-const GRAVITY = 0.05;  // Reducido para caer más lento
+const GRAVITY = 0.05;  
 const FRICTION = 0.96; 
 
-// --- 2. EL MAPA ---
+// --- 2. EL MAPA ESTÁTICO MEJORADO ---
 const rocks = [
+    // Bordes de la pantalla
     { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },      
     { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    
     { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    
     { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    
     
-    { x: 250, y: 150, width: 100, height: 60, color: '#A0522D' },
-    { x: 550, y: 120, width: 120, height: 50, color: '#A0522D' },
-    { x: 350, y: 300, width: 200, height: 80, color: '#A0522D' },
-    { x: 100, y: 400, width: 80, height: 100, color: '#A0522D' },
-    { x: 700, y: 350, width: 90, height: 120, color: '#A0522D' },
-    { x: 450, y: 480, width: 150, height: 70, color: '#A0522D' }
+    // Estalactitas (Techo)
+    { x: 150, y: 40, width: 80, height: 100, color: '#A0522D' },
+    { x: 420, y: 40, width: 140, height: 80, color: '#A0522D' },
+    { x: 750, y: 40, width: 70, height: 130, color: '#A0522D' },
+    
+    // Estalagmitas (Suelo)
+    { x: 200, y: 450, width: 120, height: 120, color: '#A0522D' },
+    { x: 650, y: 420, width: 100, height: 150, color: '#A0522D' },
+    
+    // Islas flotantes centrales
+    { x: 100, y: 260, width: 140, height: 40, color: '#A0522D' },
+    { x: 380, y: 300, width: 180, height: 50, color: '#A0522D' },
+    { x: 680, y: 240, width: 130, height: 40, color: '#A0522D' }
 ];
 
-// --- 3. TORRETAS ---
+// --- 3. TORRETAS ALEATORIAS ---
 function spawnTurrets() {
-    return [
-        { x: 280, y: 120, width: 50, height: 30, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 0 }, 
-        { x: 590, y: 90, width: 50, height: 30, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 1 },
-        { x: 430, y: 270, width: 50, height: 30, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 2 },
-        { x: 120, y: 370, width: 50, height: 30, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 3 },
-        { x: 500, y: 450, width: 50, height: 30, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 4 } 
-    ];
+    let newTurrets = [];
+    let maxTurrets = 2 + Math.floor(level / 2); 
+    
+    let availableIslands = [];
+    for(let i = 4; i < rocks.length; i++) {
+        if (rocks[i].y > 40) { 
+            availableIslands.push(rocks[i]);
+        }
+    }
+
+    availableIslands.sort(() => Math.random() - 0.5);
+    let numTurrets = Math.min(maxTurrets, availableIslands.length);
+
+    for (let i = 0; i < numTurrets; i++) {
+        let island = availableIslands[i];
+        let tw = 50;
+        let th = 30;
+        let tx = island.x + (island.width / 2) - (tw / 2);
+        let ty = island.y - th + 5; 
+
+        newTurrets.push({ 
+            x: tx, y: ty, width: tw, height: th, 
+            color: '#555', health: 30 + (level * 10), 
+            cooldown: 0, dead: false, rangeSq: 62500, aimAngle: 0 
+        });
+    }
+    return newTurrets;
 }
 let turrets = spawnTurrets();
 
@@ -78,14 +110,14 @@ function getRandomSafePosition(objWidth, objHeight) {
     return { x: tryX, y: tryY };
 }
 
-// --- 5. JUGADOR (MÁS LENTO) ---
+// --- 5. JUGADOR ---
 const startPos = getRandomSafePosition(60, 35); 
 const player = {
     x: startPos.x, y: startPos.y, 
     width: 60, height: 35,
     vx: 0, vy: 0, 
-    thrust: -0.14, // Fuerza de elevación reducida
-    speed: 0.08,   // Velocidad lateral reducida
+    thrust: -0.14, 
+    speed: 0.08,   
     health: 100,
     maxHealth: 100, 
     color: '#3498db', 
@@ -150,12 +182,11 @@ canvas.addEventListener('mousedown', e => {
 
     if (levelTransition) return;
 
-    // Balas del jugador más lentas
     bullets.push({
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
         width: 8, height: 6, 
-        vx: Math.cos(player.aimAngle) * 5, // Antes era 8
+        vx: Math.cos(player.aimAngle) * 5, 
         vy: Math.sin(player.aimAngle) * 5,
         color: '#f1c40f', dead: false, isEnemyBullet: false 
     });
@@ -163,7 +194,8 @@ canvas.addEventListener('mousedown', e => {
 
 function restartLevel() {
     score = scoreAtLevelStart; player.health = player.maxHealth; gameOver = false;
-    bullets.length = 0; enemies.length = 0; turrets = spawnTurrets(); 
+    bullets.length = 0; enemies.length = 0; 
+    turrets = spawnTurrets(); 
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
     update();
@@ -172,7 +204,8 @@ function restartLevel() {
 function resetGame() {
     level = 1; scoreTarget = 100; scoreAtLevelStart = 0; score = 0; player.health = player.maxHealth; 
     gameOver = false; gameWon = false; gameStarted = true; 
-    bullets.length = 0; enemies.length = 0; turrets = spawnTurrets();
+    bullets.length = 0; enemies.length = 0; 
+    turrets = spawnTurrets();
     let safeSpawn = getRandomSafePosition(60, 35);
     player.x = safeSpawn.x; player.y = safeSpawn.y; player.vx = 0; player.vy = 0;
     update();
@@ -188,9 +221,7 @@ setInterval(() => {
     
     enemies.push({
         x: spawn.x, y: spawn.y, width: 60, height: 35, 
-        vx: 0, vy: 0, 
-        speed: 0.06 * speedScale, // Enemigos más lentos
-        color: '#f1c40f', 
+        vx: 0, vy: 0, speed: 0.06 * speedScale, color: '#f1c40f', 
         dead: false, state: 'patrol', patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0, img: assets.enemy
     });
@@ -210,16 +241,13 @@ function drawHeliSide(obj, isFacingRight) {
     if (obj.img && obj.img.complete && obj.img.naturalWidth > 0) {
         ctx.drawImage(obj.img, -obj.width/2, -obj.height/2, obj.width, obj.height);
         
-        // --- ANIMACIÓN DE HÉLICES MEJORADA ---
-        // Rotor principal superior
         ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-        let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3; // Cambia de tamaño para simular giro
+        let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3; 
         ctx.fillRect(-rotorWidth/2, -obj.height/2, rotorWidth, 3);
         
-        // Rotor de cola (parpadeo rápido)
         ctx.fillStyle = (rotorFrame % 4 < 2) ? 'rgba(255, 255, 255, 0.9)' : 'transparent';
         ctx.beginPath();
-        ctx.arc(-obj.width/2 + 5, -2, 5, 0, TWO_PI); // Ajusta la posición X e Y según tu imagen
+        ctx.arc(-obj.width/2 + 5, -2, 5, 0, TWO_PI); 
         ctx.fill();
 
     } else {
@@ -246,12 +274,41 @@ function drawHUD() {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(barX, 10, barWidth, 20);
 }
 
+// 🔥 FUNCIÓN REUTILIZABLE PARA DIBUJAR ROCAS CON TEXTURA 🔥
+function renderRocks() {
+    // Intentamos crear el patrón si la imagen ya cargó y aún no tenemos el patrón
+    if (!rockPattern && assets.rockTexture.complete && assets.rockTexture.naturalWidth > 0) {
+        rockPattern = ctx.createPattern(assets.rockTexture, 'repeat');
+    }
+
+    for (let i = 0; i < rocks.length; i++) { 
+        let r = rocks[i];
+        
+        ctx.save();
+        // Si el patrón existe, lo usamos. Si no, usamos el color plano de respaldo
+        if (rockPattern) {
+            ctx.fillStyle = rockPattern;
+        } else {
+            ctx.fillStyle = r.color;
+        }
+        
+        // Translación importante para que el patrón fluya naturalmente con las coordenadas
+        ctx.translate(r.x, r.y);
+        ctx.fillRect(0, 0, r.width, r.height); 
+        ctx.restore();
+        
+        // Sombras para darle volumen 3D a la roca (las mantenemos)
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.fillRect(r.x, r.y + r.height - 5, r.width, 5); // Sombra inferior
+        ctx.fillRect(r.x + r.width - 5, r.y, 5, r.height); // Sombra lateral derecha
+    }
+}
+
 function drawStartScreen() {
     ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    for (let i = 0; i < rocks.length; i++) {
-        ctx.fillStyle = rocks[i].color; ctx.fillRect(rocks[i].x, rocks[i].y, rocks[i].width, rocks[i].height);
-        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(rocks[i].x, rocks[i].y + rocks[i].height - 5, rocks[i].width, 5);
-    }
+    
+    // Usamos la nueva función para renderizar las rocas en el menú
+    renderRocks();
     
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#f1c40f'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center';
@@ -286,7 +343,11 @@ function update() {
     }
     
     if (score >= scoreTarget && !levelTransition && !gameWon) {
-        if (level < MAX_LEVEL) { levelTransition = true; transitionTimer = 300; bullets.length = 0; enemies.length = 0; keys.w = keys.a = keys.s = keys.d = false; player.vx = 0; player.vy = 0; } else { gameWon = true; }
+        if (level < MAX_LEVEL) { 
+            levelTransition = true; transitionTimer = 300; bullets.length = 0; enemies.length = 0; keys.w = keys.a = keys.s = keys.d = false; player.vx = 0; player.vy = 0; 
+        } else { 
+            gameWon = true; 
+        }
     }
     
     if (levelTransition) {
@@ -299,7 +360,17 @@ function update() {
         ctx.fillStyle = '#3498db'; ctx.fillRect(canvas.width/2 - 150, canvas.height/2 + 70, 300 * progress, 15);
         transitionTimer--;
         
-        if (transitionTimer <= 0) { levelTransition = false; level++; scoreTarget += level * 100; scoreAtLevelStart = score; player.health = player.maxHealth; turrets = spawnTurrets(); let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; }
+        if (transitionTimer <= 0) { 
+            levelTransition = false; 
+            level++; 
+            scoreTarget += level * 100; 
+            scoreAtLevelStart = score; 
+            player.health = player.maxHealth; 
+            
+            turrets = spawnTurrets(); 
+            
+            let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; 
+        }
         requestAnimationFrame(update); return; 
     }
 
@@ -340,7 +411,7 @@ function update() {
             e.shootCooldown--; 
             if (e.shootCooldown <= 0) { 
                 let a = Math.atan2(dy, dx);
-                let bulletSpeed = 2.5 + (level * 0.2); // Balas enemigas más lentas
+                let bulletSpeed = 2.5 + (level * 0.2); 
                 bullets.push({ x: e.x+30, y: e.y+15, width: 8, height: 6, vx: Math.cos(a)*bulletSpeed, vy: Math.sin(a)*bulletSpeed, color: '#e74c3c', dead: false, isEnemyBullet: true });
                 e.shootCooldown = Math.max(60, 160 - (level*6)); 
             } 
@@ -371,7 +442,7 @@ function update() {
             t.aimAngle = Math.atan2(dy, dx); 
             t.cooldown--;
             if (t.cooldown <= 0) { 
-                let bulletSpeed = 2.5 + (level * 0.15); // Balas torreta más lentas
+                let bulletSpeed = 2.5 + (level * 0.15); 
                 bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle)*bulletSpeed, vy: Math.sin(t.aimAngle)*bulletSpeed, color: '#e84118', dead: false, isEnemyBullet: true });
                 t.cooldown = Math.max(80, 180 - (level*5)); 
             } 
@@ -417,14 +488,8 @@ function update() {
         if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) b.dead = true; 
     }
 
-    // RENDERIZAR ROCAS
-    for (let i = 0; i < rocks.length; i++) { 
-        let r = rocks[i];
-        ctx.fillStyle = r.color; ctx.fillRect(r.x, r.y, r.width, r.height); 
-        ctx.fillStyle = 'rgba(0,0,0,0.2)';
-        ctx.fillRect(r.x, r.y + r.height - 5, r.width, 5);
-        ctx.fillRect(r.x + r.width - 5, r.y, 5, r.height);
-    }
+    // 🔥 USAMOS LA NUEVA FUNCIÓN PARA RENDERIZAR LAS ROCAS 🔥
+    renderRocks();
     
     // RENDERIZAR ENEMIGOS Y JUGADOR
     for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) drawHeliSide(enemies[i], enemies[i].vx >= 0);
