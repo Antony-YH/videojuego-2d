@@ -16,18 +16,17 @@ let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0; 
 
-// --- 1. FÍSICAS GLOBALES DEL MUNDO ---
-const GRAVITY = 0.15;
+// --- 1. FÍSICAS GLOBALES DEL MUNDO (AÚN MÁS LENTAS) ---
+const GRAVITY = 0.08;  // Antes 0.12
 const FRICTION = 0.96; 
 
-// --- 2. EL MAPA REDISEÑADO (900x600) ---
+// --- 2. EL MAPA (900x600) ---
 const rocks = [
-    { x: 0, y: 0, width: 900, height: 30, color: '#8B4513' },      // Techo
-    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    // Suelo (Ajustado a 600)
-    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Izquierda
-    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Derecha
+    { x: 0, y: 0, width: 900, height: 30, color: '#8B4513' },      
+    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    
+    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    
+    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    
     
-    // Islas centrales reubicadas para encajar en 600px de altura
     { x: 250, y: 150, width: 100, height: 60, color: '#A0522D' },
     { x: 550, y: 120, width: 120, height: 50, color: '#A0522D' },
     { x: 350, y: 300, width: 200, height: 80, color: '#A0522D' },
@@ -36,14 +35,14 @@ const rocks = [
     { x: 450, y: 480, width: 150, height: 70, color: '#A0522D' }
 ];
 
-// --- 3. TORRETAS ANTIAÉREAS REUBICADAS ---
+// --- 3. TORRETAS ANTIAÉREAS ---
 function spawnTurrets() {
     return [
-        { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }, // Sobre isla 1
-        { x: 590, y: 100, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }, // Sobre isla 2
-        { x: 430, y: 280, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }, // Sobre isla 3
-        { x: 120, y: 380, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }, // Sobre isla 4
-        { x: 500, y: 460, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }  // Sobre isla 6
+        { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
+        { x: 590, y: 100, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
+        { x: 430, y: 280, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
+        { x: 120, y: 380, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
+        { x: 500, y: 460, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false } 
     ];
 }
 let turrets = spawnTurrets();
@@ -57,7 +56,7 @@ function getRandomSafePosition(objWidth, objHeight) {
     let safe = false, tryX, tryY;
     while (!safe) {
         tryX = Math.random() * (canvas.width - objWidth - 100) + 50; 
-        tryY = Math.random() * (canvas.height - objHeight - 150) + 75; // Ajustado para evitar suelo/techo de 600px
+        tryY = Math.random() * (canvas.height - objHeight - 150) + 75; 
         let testBox = { x: tryX, y: tryY, width: objWidth, height: objHeight };
         safe = true; 
         for (let r of rocks) if (checkCollision(testBox, r)) safe = false;
@@ -66,14 +65,14 @@ function getRandomSafePosition(objWidth, objHeight) {
     return { x: tryX, y: tryY };
 }
 
-// --- 5. JUGADOR ---
+// --- 5. JUGADOR (MÁS LENTO) ---
 const startPos = getRandomSafePosition(35, 20); 
 const player = {
     x: startPos.x, y: startPos.y, 
     width: 35, height: 20, 
     vx: 0, vy: 0, 
-    thrust: -0.35, 
-    speed: 0.25,   
+    thrust: -0.20, // Antes -0.28
+    speed: 0.12,   // Antes 0.18
     health: 100,
     color: '#3498db', 
     aimAngle: 0
@@ -139,8 +138,8 @@ canvas.addEventListener('mousedown', e => {
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
         width: 6, height: 4,
-        vx: Math.cos(player.aimAngle) * 12, 
-        vy: Math.sin(player.aimAngle) * 12,
+        vx: Math.cos(player.aimAngle) * 8, // Antes 10 (Proyectil más visible)
+        vy: Math.sin(player.aimAngle) * 8,
         color: '#f1c40f', dead: false, isEnemyBullet: false 
     });
 });
@@ -194,19 +193,19 @@ setInterval(() => {
     if (gameOver || gameWon || levelTransition || enemies.length >= maxEnemies) return; 
     
     let spawn = getRandomSafePosition(35, 20);
-    let speedScale = 1 + (level * 0.1); 
+    let speedScale = 1 + (level * 0.08); 
 
     enemies.push({
         x: spawn.x, y: spawn.y, width: 35, height: 20, 
         vx: 0, vy: 0,
-        speed: 0.25 * speedScale,
+        speed: 0.10 * speedScale, // Antes 0.15 (Mucho más lentos)
         color: '#f1c40f', 
         dead: false,
         state: 'patrol',
         patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0
     });
-}, 2000); 
+}, 2500); // Tardan un poco más en reaparecer
 
 // --- DIBUJO DEL HELICÓPTERO ---
 function drawHeliSide(obj, isFacingRight) {
@@ -280,15 +279,13 @@ function update() {
         return; 
     }
     
-    // --- LÓGICA DE TRANSICIÓN DE NIVEL ---
+    // --- LÓGICA DE TRANSICIÓN ---
     if (score >= scoreTarget && !levelTransition && !gameWon) {
         if (level < MAX_LEVEL) {
             levelTransition = true;
             transitionTimer = 300; 
-            
             bullets = [];
             enemies = [];
-            
             keys.w = keys.a = keys.s = keys.d = false;
             player.vx = 0; player.vy = 0;
         } else {
@@ -296,7 +293,7 @@ function update() {
         }
     }
 
-    // --- PANTALLA DE CARGA (5 SEGUNDOS) ---
+    // --- PANTALLA DE CARGA ---
     if (levelTransition) {
         ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         
@@ -377,6 +374,7 @@ function update() {
         player.y = nextY;
     }
 
+    // --- IA DE ENEMIGOS ---
     for (let e of enemies) {
         if (e.dead) continue;
 
@@ -393,17 +391,19 @@ function update() {
         e.vy += GRAVITY;
 
         if (e.state === 'patrol') {
-            e.vx += e.patrolDir * 0.15;
+            e.vx += e.patrolDir * (e.speed * 0.6); 
             e.vy -= GRAVITY * 0.9; 
         } else {
             if (e.y > player.y - 20) e.vy += player.thrust * 0.8; 
-            if (e.x < player.x) e.vx += player.speed * 0.5;
-            if (e.x > player.x) e.vx -= player.speed * 0.5;
+            if (e.x < player.x) e.vx += e.speed * 0.5;
+            if (e.x > player.x) e.vx -= e.speed * 0.5;
 
             e.shootCooldown--;
             if (e.shootCooldown <= 0) {
                 let angleToPlayer = Math.atan2((player.y) - (e.y), (player.x) - (e.x));
-                let bulletSpeed = 6 + (level * 0.5); 
+                
+                // Balas enemigas más lentas
+                let bulletSpeed = 3 + (level * 0.3); 
 
                 bullets.push({ 
                     x: e.x + e.width/2, y: e.y + e.height/2, 
@@ -412,7 +412,8 @@ function update() {
                     color: '#e74c3c', dead: false, isEnemyBullet: true 
                 });
                 
-                e.shootCooldown = Math.max(30, 90 - (level * 4)); 
+                // Tardan más en disparar
+                e.shootCooldown = Math.max(50, 140 - (level * 6)); 
             }
         }
 
@@ -436,13 +437,14 @@ function update() {
         }
         
         if (eHitY) {
-            if (e.state === 'patrol' && e.vy > 0) e.vy = -3; 
+            if (e.state === 'patrol' && e.vy > 0) e.vy = -2.5; 
             else e.vy = 0;
         } else {
             e.y = eNextY;
         }
     }
 
+    // --- ACTUALIZAR TORRETAS ---
     for (let t of turrets) {
         if (t.dead) continue;
         
@@ -463,14 +465,16 @@ function update() {
 
         t.cooldown--;
         if (t.cooldown <= 0 && Math.hypot(player.x - tCX, player.y - tCY) < 350) {
-            let bulletSpeed = 8 + (level * 0.3);
+            // Disparo de torreta más lento
+            let bulletSpeed = 4 + (level * 0.2); 
             bullets.push({
                 x: tCX + Math.cos(angleToPlayer)*15, y: tCY + Math.sin(angleToPlayer)*15,
                 width: 6, height: 6,
                 vx: Math.cos(angleToPlayer) * bulletSpeed, vy: Math.sin(angleToPlayer) * bulletSpeed,
                 color: '#e84118', dead: false, isEnemyBullet: true
             });
-            t.cooldown = Math.max(40, 100 - (level * 5)); 
+            // Recarga más lenta
+            t.cooldown = Math.max(60, 150 - (level * 5)); 
         }
     }
 
