@@ -3,8 +3,15 @@ const ctx = canvas.getContext('2d');
 const scoreUI = document.getElementById('scoreUI');
 const healthUI = document.getElementById('healthUI');
 
+// --- SISTEMA DE NIVELES Y PUNTUACIÓN ---
 let score = 0;
 let gameOver = false;
+let gameWon = false;
+
+let level = 1;
+const MAX_LEVEL = 10;
+let scoreTarget = 100; // Puntos necesarios para pasar al Nivel 2
+let levelUpTimer = 0;  // Temporizador para mostrar el mensaje de "Nivel Completado"
 
 // --- 1. FÍSICAS GLOBALES DEL MUNDO ---
 const GRAVITY = 0.15;
@@ -26,11 +33,15 @@ const rocks = [
 ];
 
 // --- 3. TORRETAS ANTIAÉREAS ---
-let turrets = [
-    { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false },
-    { x: 380, y: 330, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false },
-    { x: 120, y: 430, width: 40, height: 20, color: '#555', health: 40, cooldown: 0, dead: false }
-];
+// Creamos una función para poder reiniciarlas cada vez que subimos de nivel
+function spawnTurrets() {
+    return [
+        { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false },
+        { x: 380, y: 330, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false },
+        { x: 120, y: 430, width: 40, height: 20, color: '#555', health: 40 + (level * 10), cooldown: 0, dead: false }
+    ];
+}
+let turrets = spawnTurrets();
 
 // --- 4. COLISIONES Y SPAWN ALEATORIO ---
 function checkCollision(r1, r2) {
@@ -92,7 +103,7 @@ canvas.addEventListener('mousemove', e => {
 });
 
 canvas.addEventListener('mousedown', e => {
-    if (gameOver) return;
+    if (gameOver || gameWon) return;
     bullets.push({
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
@@ -105,20 +116,25 @@ canvas.addEventListener('mousedown', e => {
 
 // --- GENERADOR DE ENEMIGOS ---
 setInterval(() => {
-    if (gameOver || enemies.length >= 4) return; 
+    // La dificultad aumenta: El límite de enemigos en pantalla sube con el nivel
+    let maxEnemies = 2 + Math.floor(level / 2); 
+
+    if (gameOver || gameWon || enemies.length >= maxEnemies) return; 
     
     let spawn = getRandomSafePosition(35, 20);
+    let speedScale = 1 + (level * 0.1); // Son más rápidos en niveles altos
 
     enemies.push({
         x: spawn.x, y: spawn.y, width: 35, height: 20, 
         vx: 0, vy: 0,
-        color: '#f1c40f', // Amarillo al nacer (Tranquilos)
+        speed: 0.25 * speedScale,
+        color: '#f1c40f', 
         dead: false,
         state: 'patrol',
         patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0
     });
-}, 3000);
+}, 2000); // Aparecen más rápido (cada 2 segundos)
 
 
 // --- DIBUJO DEL HELICÓPTERO ---
@@ -126,7 +142,6 @@ function drawHeliSide(obj, isFacingRight) {
     ctx.save();
     ctx.translate(obj.x + obj.width/2, obj.y + obj.height/2);
 
-    // Indicador visual de alerta "!" si te detectaron
     if (obj.state === 'attack') {
         ctx.fillStyle = '#ff4757';
         ctx.font = 'bold 24px Arial';
@@ -166,11 +181,34 @@ function update() {
         ctx.fillText('ESTRELLADO', canvas.width/2, canvas.height/2);
         return;
     }
+
+    if (gameWon) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#2ecc71'; ctx.font = '50px Arial'; ctx.textAlign = 'center';
+        ctx.fillText('¡MISIÓN CUMPLIDA!', canvas.width/2, canvas.height/2 - 20);
+        ctx.fillStyle = '#f1c40f'; ctx.font = '30px Arial';
+        ctx.fillText(`Puntuación Final: ${score}`, canvas.width/2, canvas.height/2 + 30);
+        return;
+    }
     
     requestAnimationFrame(update);
     ctx.fillStyle = '#0b1320'; 
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     rotorFrame++;
+
+    // --- LOGICA DE SUBIDA DE NIVEL ---
+    if (score >= scoreTarget) {
+        if (level < MAX_LEVEL) {
+            level++;
+            scoreTarget += level * 100; // La meta de puntos sube progresivamente
+            levelUpTimer = 120; // Mostrar el texto durante 2 segundos aprox (a 60fps)
+            player.health = 100; // Curar al jugador
+            healthUI.textContent = player.health;
+            turrets = spawnTurrets(); // Respawnear las torretas (ahora con más vida)
+        } else {
+            gameWon = true; // Completó el nivel 10
+        }
+    }
 
     // --- 1. FÍSICAS DEL JUGADOR ---
     player.vy += GRAVITY; 
@@ -206,29 +244,26 @@ function update() {
         player.y = nextY;
     }
 
-    // --- 2. IA DE ENEMIGOS (Patrulla y Visión) ---
+    // --- 2. IA DE ENEMIGOS ---
     for (let e of enemies) {
         if (e.dead) continue;
 
         const distToPlayer = Math.hypot((player.x) - (e.x), (player.y) - (e.y));
 
-        // LÓGICA DE DETECCIÓN (AGGRO)
         if (distToPlayer < 300) {
             e.state = 'attack';
-            e.color = '#e74c3c'; // Se vuelven Rojos cuando te ven
+            e.color = '#e74c3c'; 
         } else if (distToPlayer > 500) {
             e.state = 'patrol';
-            e.color = '#f1c40f'; // Vuelven a Amarillo si te alejas
+            e.color = '#f1c40f'; 
         }
 
         e.vy += GRAVITY;
 
         if (e.state === 'patrol') {
-            // PATRULLA: Vuelan tranquilos de un lado a otro
             e.vx += e.patrolDir * 0.15;
-            e.vy -= GRAVITY * 0.9; // Flotan suavemente
+            e.vy -= GRAVITY * 0.9; 
         } else {
-            // ATAQUE: Te persiguen y te disparan
             if (e.y > player.y - 20) e.vy += player.thrust * 0.8; 
             if (e.x < player.x) e.vx += player.speed * 0.5;
             if (e.x > player.x) e.vx -= player.speed * 0.5;
@@ -236,13 +271,19 @@ function update() {
             e.shootCooldown--;
             if (e.shootCooldown <= 0) {
                 let angleToPlayer = Math.atan2((player.y) - (e.y), (player.x) - (e.x));
+                
+                // Disparan más rápido en niveles más altos
+                let bulletSpeed = 6 + (level * 0.5); 
+
                 bullets.push({ 
                     x: e.x + e.width/2, y: e.y + e.height/2, 
                     width: 6, height: 4,
-                    vx: Math.cos(angleToPlayer) * 8, vy: Math.sin(angleToPlayer) * 8,
+                    vx: Math.cos(angleToPlayer) * bulletSpeed, vy: Math.sin(angleToPlayer) * bulletSpeed,
                     color: '#e74c3c', dead: false, isEnemyBullet: true 
                 });
-                e.shootCooldown = 90;
+                
+                // Tardan menos en volver a disparar en niveles altos
+                e.shootCooldown = Math.max(30, 90 - (level * 4)); 
             }
         }
 
@@ -260,13 +301,13 @@ function update() {
 
         if (eHitX) {
             e.vx *= -0.5; 
-            e.patrolDir *= -1; // Se dan la vuelta al chocar con una pared
+            e.patrolDir *= -1; 
         } else {
             e.x = eNextX;
         }
         
         if (eHitY) {
-            if (e.state === 'patrol' && e.vy > 0) e.vy = -3; // Pequeño rebote si tocan el suelo al patrullar
+            if (e.state === 'patrol' && e.vy > 0) e.vy = -3; 
             else e.vy = 0;
         } else {
             e.y = eNextY;
@@ -285,7 +326,6 @@ function update() {
 
         let angleToPlayer = Math.atan2((player.y + player.height/2) - tCY, (player.x + player.width/2) - tCX);
 
-        // Cañón de la torreta
         ctx.save();
         ctx.translate(tCX, tCY);
         ctx.rotate(angleToPlayer);
@@ -293,16 +333,17 @@ function update() {
         ctx.fillRect(0, -5, 20, 10);
         ctx.restore();
 
-        // Disparo (Rango de 350)
         t.cooldown--;
         if (t.cooldown <= 0 && Math.hypot(player.x - tCX, player.y - tCY) < 350) {
+            let bulletSpeed = 8 + (level * 0.3);
             bullets.push({
                 x: tCX + Math.cos(angleToPlayer)*15, y: tCY + Math.sin(angleToPlayer)*15,
                 width: 6, height: 6,
-                vx: Math.cos(angleToPlayer) * 8, vy: Math.sin(angleToPlayer) * 8,
+                vx: Math.cos(angleToPlayer) * bulletSpeed, vy: Math.sin(angleToPlayer) * bulletSpeed,
                 color: '#e84118', dead: false, isEnemyBullet: true
             });
-            t.cooldown = 100; 
+            // Las torretas disparan cada vez más rápido
+            t.cooldown = Math.max(40, 100 - (level * 5)); 
         }
     }
 
@@ -322,7 +363,6 @@ function update() {
                 if (player.health <= 0) gameOver = true;
             }
         } else {
-            // Bala del jugador vs Enemigos y Torretas
             for (let e of enemies) {
                 if (!e.dead && checkCollision(b, e)) {
                     b.dead = true; e.dead = true; score += 20; scoreUI.textContent = score;
@@ -348,7 +388,6 @@ function update() {
 
     for (let e of enemies) {
         if (!e.dead) {
-            // Los enemigos miran hacia donde patrullan o atacan
             let isFacingRight = (e.state === 'patrol') ? (e.patrolDir === 1) : (e.x < player.x);
             drawHeliSide(e, isFacingRight);
         }
@@ -356,6 +395,24 @@ function update() {
 
     let isFacingRight = Math.abs(player.aimAngle) < Math.PI / 2;
     drawHeliSide(player, isFacingRight);
+
+    // --- 6. DIBUJAR HUD DE NIVELES EN PANTALLA ---
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
+    ctx.font = '16px Arial';
+    ctx.fillText(`Meta: ${scoreTarget} pts`, canvas.width / 2, 55);
+
+    // Animación del texto cuando subes de nivel
+    if (levelUpTimer > 0) {
+        ctx.fillStyle = `rgba(46, 204, 113, ${levelUpTimer / 120})`; // Desvanecimiento verde
+        ctx.font = 'bold 45px Arial';
+        ctx.fillText(`¡NIVEL ${level}!`, canvas.width / 2, canvas.height / 2);
+        ctx.font = '20px Arial';
+        ctx.fillText('+ Salud Restaurada +', canvas.width / 2, canvas.height / 2 + 35);
+        levelUpTimer--;
+    }
 
     // Limpieza
     bullets = bullets.filter(b => !b.dead);
