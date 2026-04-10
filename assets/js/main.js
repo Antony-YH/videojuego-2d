@@ -1,7 +1,5 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const scoreUI = document.getElementById('scoreUI');
-const healthUI = document.getElementById('healthUI');
 
 // --- SISTEMA DE NIVELES Y TRANSICIONES ---
 let score = 0;
@@ -16,16 +14,16 @@ let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0; 
 
-// --- 1. FÍSICAS GLOBALES DEL MUNDO (AÚN MÁS LENTAS) ---
-const GRAVITY = 0.08;  // Antes 0.12
+// --- 1. FÍSICAS GLOBALES DEL MUNDO ---
+const GRAVITY = 0.08;  
 const FRICTION = 0.96; 
 
 // --- 2. EL MAPA (900x600) ---
 const rocks = [
-    { x: 0, y: 0, width: 900, height: 30, color: '#8B4513' },      
-    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    
-    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    
-    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    
+    { x: 0, y: 0, width: 900, height: 40, color: '#8B4513' },      // Techo (un poco más grueso para el HUD)
+    { x: 0, y: 570, width: 900, height: 30, color: '#8B4513' },    // Suelo
+    { x: -20, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Izquierda
+    { x: 890, y: 0, width: 30, height: 600, color: '#8B4513' },    // Pared Derecha
     
     { x: 250, y: 150, width: 100, height: 60, color: '#A0522D' },
     { x: 550, y: 120, width: 120, height: 50, color: '#A0522D' },
@@ -38,11 +36,11 @@ const rocks = [
 // --- 3. TORRETAS ANTIAÉREAS ---
 function spawnTurrets() {
     return [
-        { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
-        { x: 590, y: 100, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
-        { x: 430, y: 280, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
-        { x: 120, y: 380, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false },
-        { x: 500, y: 460, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false } 
+        { x: 280, y: 130, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, range: 250, aimAngle: 0 },
+        { x: 590, y: 100, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, range: 250, aimAngle: 1 },
+        { x: 430, y: 280, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, range: 250, aimAngle: 2 },
+        { x: 120, y: 380, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, range: 250, aimAngle: 3 },
+        { x: 500, y: 460, width: 40, height: 20, color: '#555', health: 30 + (level * 10), cooldown: 0, dead: false, range: 250, aimAngle: 4 } 
     ];
 }
 let turrets = spawnTurrets();
@@ -65,15 +63,16 @@ function getRandomSafePosition(objWidth, objHeight) {
     return { x: tryX, y: tryY };
 }
 
-// --- 5. JUGADOR (MÁS LENTO) ---
+// --- 5. JUGADOR ---
 const startPos = getRandomSafePosition(35, 20); 
 const player = {
     x: startPos.x, y: startPos.y, 
     width: 35, height: 20, 
     vx: 0, vy: 0, 
-    thrust: -0.20, // Antes -0.28
-    speed: 0.12,   // Antes 0.18
+    thrust: -0.20, 
+    speed: 0.12,   
     health: 100,
+    maxHealth: 100, // Añadido para calcular la barra de vida
     color: '#3498db', 
     aimAngle: 0
 };
@@ -138,7 +137,7 @@ canvas.addEventListener('mousedown', e => {
         x: player.x + player.width/2, 
         y: player.y + player.height/2, 
         width: 6, height: 4,
-        vx: Math.cos(player.aimAngle) * 8, // Antes 10 (Proyectil más visible)
+        vx: Math.cos(player.aimAngle) * 8, 
         vy: Math.sin(player.aimAngle) * 8,
         color: '#f1c40f', dead: false, isEnemyBullet: false 
     });
@@ -147,9 +146,7 @@ canvas.addEventListener('mousedown', e => {
 // --- FUNCIONES DE REINICIO ---
 function restartLevel() {
     score = scoreAtLevelStart; 
-    scoreUI.textContent = score;
-    player.health = 100;
-    healthUI.textContent = player.health;
+    player.health = player.maxHealth;
     gameOver = false;
     
     bullets = [];
@@ -169,9 +166,7 @@ function resetGame() {
     scoreTarget = 100;
     scoreAtLevelStart = 0;
     score = 0;
-    scoreUI.textContent = score;
-    player.health = 100;
-    healthUI.textContent = player.health;
+    player.health = player.maxHealth;
     gameOver = false;
     gameWon = false;
     
@@ -198,14 +193,14 @@ setInterval(() => {
     enemies.push({
         x: spawn.x, y: spawn.y, width: 35, height: 20, 
         vx: 0, vy: 0,
-        speed: 0.10 * speedScale, // Antes 0.15 (Mucho más lentos)
+        speed: 0.10 * speedScale, 
         color: '#f1c40f', 
         dead: false,
         state: 'patrol',
         patrolDir: Math.random() < 0.5 ? 1 : -1, 
         shootCooldown: 0
     });
-}, 2500); // Tardan un poco más en reaparecer
+}, 2500); 
 
 // --- DIBUJO DEL HELICÓPTERO ---
 function drawHeliSide(obj, isFacingRight) {
@@ -241,6 +236,56 @@ function drawHeliSide(obj, isFacingRight) {
     ctx.fill();
 
     ctx.restore();
+}
+
+// --- DIBUJO DEL HUD (NUEVO) ---
+function drawHUD() {
+    // Fondo oscuro superior para legibilidad
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fillRect(0, 0, canvas.width, 40);
+
+    // Borde decorativo
+    ctx.strokeStyle = '#8B4513';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 40);
+    ctx.lineTo(canvas.width, 40);
+    ctx.stroke();
+
+    // 1. Puntuación (Izquierda)
+    ctx.fillStyle = '#f1c40f'; // Amarillo dorado
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText(`PUNTOS: ${score}`, 20, 27);
+
+    // 2. Nivel Actual (Centro)
+    ctx.fillStyle = '#ecf0f1'; // Blanco
+    ctx.textAlign = 'center';
+    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL} (Meta: ${scoreTarget})`, canvas.width / 2, 27);
+
+    // 3. Barra de Vida (Derecha)
+    ctx.textAlign = 'right';
+    ctx.fillText('VIDA:', canvas.width - 170, 27);
+
+    let barWidth = 140;
+    let barHeight = 20;
+    let barX = canvas.width - 160;
+    let barY = 10;
+
+    // Fondo rojo (Vida perdida)
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(barX, barY, barWidth, barHeight);
+
+    // Frente verde (Vida actual)
+    let healthPercent = player.health / player.maxHealth;
+    if (healthPercent < 0) healthPercent = 0; // Evitar que se dibuje hacia atrás
+    ctx.fillStyle = '#2ecc71';
+    ctx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
+
+    // Borde de la barra de vida
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX, barY, barWidth, barHeight);
 }
 
 // --- BUCLE PRINCIPAL ---
@@ -322,8 +367,7 @@ function update() {
             scoreTarget += level * 100; 
             scoreAtLevelStart = score; 
             
-            player.health = 100; 
-            healthUI.textContent = player.health;
+            player.health = player.maxHealth; 
             turrets = spawnTurrets(); 
             
             let safeSpawn = getRandomSafePosition(35, 20);
@@ -366,7 +410,6 @@ function update() {
     if (hitY) {
         if (Math.abs(player.vy) > 2) {
             player.health -= 10;
-            healthUI.textContent = player.health;
             if (player.health <= 0) gameOver = true;
         }
         player.vy = 0; 
@@ -401,9 +444,7 @@ function update() {
             e.shootCooldown--;
             if (e.shootCooldown <= 0) {
                 let angleToPlayer = Math.atan2((player.y) - (e.y), (player.x) - (e.x));
-                
-                // Balas enemigas más lentas
-                let bulletSpeed = 3 + (level * 0.3); 
+                let bulletSpeed = 4 + (level * 0.4); 
 
                 bullets.push({ 
                     x: e.x + e.width/2, y: e.y + e.height/2, 
@@ -412,8 +453,7 @@ function update() {
                     color: '#e74c3c', dead: false, isEnemyBullet: true 
                 });
                 
-                // Tardan más en disparar
-                e.shootCooldown = Math.max(50, 140 - (level * 6)); 
+                e.shootCooldown = Math.max(40, 120 - (level * 6)); 
             }
         }
 
@@ -444,40 +484,46 @@ function update() {
         }
     }
 
-    // --- ACTUALIZAR TORRETAS ---
+    // --- LÓGICA DE TORRETAS ---
     for (let t of turrets) {
         if (t.dead) continue;
         
+        let tCX = t.x + t.width/2;
+        let tCY = t.y + t.height/2;
+        let distToPlayer = Math.hypot((player.x + player.width/2) - tCX, (player.y + player.height/2) - tCY);
+
+        if (distToPlayer < t.range) {
+            t.color = '#c0392b'; 
+            t.aimAngle = Math.atan2((player.y + player.height/2) - tCY, (player.x + player.width/2) - tCX);
+            
+            t.cooldown--;
+            if (t.cooldown <= 0) {
+                let bulletSpeed = 4 + (level * 0.2); 
+                bullets.push({
+                    x: tCX + Math.cos(t.aimAngle)*15, y: tCY + Math.sin(t.aimAngle)*15,
+                    width: 6, height: 6,
+                    vx: Math.cos(t.aimAngle) * bulletSpeed, vy: Math.sin(t.aimAngle) * bulletSpeed,
+                    color: '#e84118', dead: false, isEnemyBullet: true
+                });
+                t.cooldown = Math.max(60, 150 - (level * 5)); 
+            }
+        } else {
+            t.color = '#555'; 
+            t.aimAngle += 0.02; 
+        }
+
         ctx.fillStyle = t.color;
         ctx.fillRect(t.x, t.y, t.width, t.height);
 
-        let tCX = t.x + t.width/2;
-        let tCY = t.y + t.height/2;
-
-        let angleToPlayer = Math.atan2((player.y + player.height/2) - tCY, (player.x + player.width/2) - tCX);
-
         ctx.save();
         ctx.translate(tCX, tCY);
-        ctx.rotate(angleToPlayer);
+        ctx.rotate(t.aimAngle);
         ctx.fillStyle = '#7f8c8d';
         ctx.fillRect(0, -5, 20, 10);
         ctx.restore();
-
-        t.cooldown--;
-        if (t.cooldown <= 0 && Math.hypot(player.x - tCX, player.y - tCY) < 350) {
-            // Disparo de torreta más lento
-            let bulletSpeed = 4 + (level * 0.2); 
-            bullets.push({
-                x: tCX + Math.cos(angleToPlayer)*15, y: tCY + Math.sin(angleToPlayer)*15,
-                width: 6, height: 6,
-                vx: Math.cos(angleToPlayer) * bulletSpeed, vy: Math.sin(angleToPlayer) * bulletSpeed,
-                color: '#e84118', dead: false, isEnemyBullet: true
-            });
-            // Recarga más lenta
-            t.cooldown = Math.max(60, 150 - (level * 5)); 
-        }
     }
 
+    // --- ACTUALIZAR BALAS ---
     for (let b of bullets) {
         b.x += b.vx; b.y += b.vy;
         
@@ -489,24 +535,25 @@ function update() {
 
         if (b.isEnemyBullet) {
             if (checkCollision(b, player)) {
-                b.dead = true; player.health -= 15; healthUI.textContent = player.health;
+                b.dead = true; player.health -= 15; 
                 if (player.health <= 0) gameOver = true;
             }
         } else {
             for (let e of enemies) {
                 if (!e.dead && checkCollision(b, e)) {
-                    b.dead = true; e.dead = true; score += 20; scoreUI.textContent = score;
+                    b.dead = true; e.dead = true; score += 20;
                 }
             }
             for (let t of turrets) {
                 if (!t.dead && checkCollision(b, t)) {
                     b.dead = true; t.health -= 10;
-                    if (t.health <= 0) { t.dead = true; score += 50; scoreUI.textContent = score; }
+                    if (t.health <= 0) { t.dead = true; score += 50; }
                 }
             }
         }
     }
 
+    // --- RENDERIZADO VISUAL MAPA ---
     for (let rock of rocks) {
         ctx.fillStyle = rock.color;
         ctx.fillRect(rock.x, rock.y, rock.width, rock.height);
@@ -525,12 +572,8 @@ function update() {
     let isFacingRight = Math.abs(player.aimAngle) < Math.PI / 2;
     drawHeliSide(player, isFacingRight);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.font = 'bold 20px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
-    ctx.font = '16px Arial';
-    ctx.fillText(`Meta: ${scoreTarget} pts`, canvas.width / 2, 55);
+    // --- DIBUJAR HUD EN PANTALLA ---
+    drawHUD();
 
     bullets = bullets.filter(b => !b.dead);
     enemies = enemies.filter(e => !e.dead);
