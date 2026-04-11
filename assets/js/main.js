@@ -33,13 +33,13 @@ const sfx = {
     gameOver: new Audio('./assets/audio/gameover.wav')
 };
 
-sfx.bgm.loop = true; 
-sfx.bgm.volume = 0.3; 
+sfx.bgm.loop = true;
+sfx.bgm.volume = 0.3;
 
 function playSound(audioNode, volume = 1.0) {
     let soundClone = audioNode.cloneNode();
     soundClone.volume = volume;
-    soundClone.play().catch(e => console.log("Esperando interacción")); 
+    soundClone.play().catch(e => console.log("Esperando interacción"));
 }
 
 // --- ESTADOS DEL JUEGO ---
@@ -56,7 +56,7 @@ let transitionTimer = 0;
 
 // --- FÍSICAS Y CONSTANTES ---
 const TWO_PI = Math.PI * 2;
-const GRAVITY = 0.12; 
+const GRAVITY = 0.12;
 const FRICTION = 0.96;
 
 // --- MAPA ESTÁTICO ---
@@ -120,7 +120,7 @@ const player = {
 
 let bullets = [];
 let enemies = [];
-let explosions = []; // 🔥 NUEVO: Array para rastrear las explosiones animadas
+let explosions = [];
 let rotorFrame = 0;
 const keys = { w: false, a: false, s: false, d: false };
 
@@ -141,14 +141,14 @@ canvas.addEventListener('mousedown', e => {
     const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
     const mouseX = (e.clientX - rect.left) * scaleX, mouseY = (e.clientY - rect.top) * scaleY;
 
-    if (!gameStarted) { 
+    if (!gameStarted) {
         if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 50 && mouseY < canvas.height / 2 + 100) {
-            gameStarted = true; 
-            sfx.bgm.play().catch(e=>{}); 
+            gameStarted = true;
+            sfx.bgm.play().catch(e => { });
         }
-        return; 
+        return;
     }
-    
+
     if (gameOver) {
         if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 20 && mouseY < canvas.height / 2 + 70) restartLevel();
         if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 90 && mouseY < canvas.height / 2 + 140) resetGame();
@@ -158,21 +158,21 @@ canvas.addEventListener('mousedown', e => {
     if (levelTransition) return;
 
     bullets.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, width: 8, height: 6, vx: Math.cos(player.aimAngle) * 10, vy: Math.sin(player.aimAngle) * 10, color: '#f1c40f', dead: false, isEnemyBullet: false });
-    playSound(sfx.shoot, 0.4); 
+    playSound(sfx.shoot, 0.4);
 });
 
 function restartLevel() {
     score = scoreAtLevelStart; player.health = player.maxHealth; gameOver = false;
     bullets.length = 0; enemies.length = 0; explosions.length = 0; turrets = spawnTurrets();
     let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; player.vx = 0; player.vy = 0;
-    sfx.bgm.play().catch(e=>{}); 
+    sfx.bgm.play().catch(e => { });
 }
 
 function resetGame() {
     level = 1; scoreTarget = 100; scoreAtLevelStart = 0; score = 0; player.health = player.maxHealth;
     gameOver = false; gameWon = false; gameStarted = true; bullets.length = 0; enemies.length = 0; explosions.length = 0; turrets = spawnTurrets();
-    let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; player.vx = 0; player.vy = 0; 
-    sfx.bgm.currentTime = 0; sfx.bgm.play().catch(e=>{});
+    let spawn = getRandomSafePosition(60, 35); player.x = spawn.x; player.y = spawn.y; player.vx = 0; player.vy = 0;
+    sfx.bgm.currentTime = 0; sfx.bgm.play().catch(e => { });
 }
 
 setInterval(() => {
@@ -193,7 +193,7 @@ function drawHeliSide(obj, isFacingRight) {
         let rotorWidth = (rotorFrame % 4 < 2) ? obj.width * 0.9 : obj.width * 0.3;
         ctx.fillRect(-rotorWidth / 2, -obj.height / 2, rotorWidth, 3);
         ctx.fillStyle = (rotorFrame % 4 < 2) ? 'rgba(255, 255, 255, 0.9)' : 'transparent';
-        ctx.beginPath(); ctx.arc(-obj.width/2 + 5, -2, 5, 0, TWO_PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(-obj.width / 2 + 5, -2, 5, 0, TWO_PI); ctx.fill();
     } else {
         ctx.fillStyle = obj.color; ctx.beginPath(); ctx.ellipse(5, 0, 25, 15, 0, 0, TWO_PI); ctx.fill();
         ctx.fillRect(-30, -3, 20, 6);
@@ -206,9 +206,14 @@ function drawHeliSide(obj, isFacingRight) {
 function drawHUD() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fillRect(0, 0, canvas.width, 40);
     ctx.strokeStyle = '#d35400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
-    ctx.fillStyle = '#f1c40f'; ctx.font = '28px "VT323", monospace'; ctx.textAlign = 'left'; ctx.fillText(`PUNTOS: ${score}`, 20, 30);
+
+    // 🔥 AQUÍ AGREGAMOS LA INFORMACIÓN DEL OBJETIVO DE PUNTOS 🔥
+    ctx.fillStyle = '#f1c40f'; ctx.font = '28px "VT323", monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`PUNTOS: ${score} / ${scoreTarget}`, 20, 30);
+
     ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
     ctx.textAlign = 'right'; ctx.fillText('VIDA:', canvas.width - 170, 30);
+
     let barWidth = 140, barX = canvas.width - 160;
     ctx.fillStyle = '#c0392b'; ctx.fillRect(barX, 10, barWidth, 20);
     let hpPerc = Math.max(0, player.health / player.maxHealth);
@@ -250,11 +255,10 @@ function drawStartScreen() {
 
 // --- BUCLE PRINCIPAL MEJORADO ---
 function update() {
-    // 🔥 Ahora el loop siempre continúa, permitiendo animar explosiones en la pantalla de Game Over
     requestAnimationFrame(update);
 
     if (!gameStarted) { drawStartScreen(); return; }
-    
+
     if (levelTransition) {
         ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -267,15 +271,13 @@ function update() {
         return;
     }
 
-    // 1. DIBUJAR FONDO Y ROCAS SIEMPRE
     if (assets.background.complete && assets.background.naturalWidth > 0) ctx.drawImage(assets.background, 0, 0, canvas.width, canvas.height);
     else { ctx.fillStyle = '#0b1320'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     renderRocks();
 
-    // 2. LÓGICA DE JUEGO (Solo si no estás muerto ni has ganado)
     if (!gameOver && !gameWon) {
         if (score >= scoreTarget) {
-            if (level < MAX_LEVEL) { levelTransition = true; transitionTimer = 300; bullets.length = 0; enemies.length = 0; keys.w = keys.a = keys.s = keys.d = false; player.vx = 0; player.vy = 0; playSound(sfx.levelUp, 0.6); } 
+            if (level < MAX_LEVEL) { levelTransition = true; transitionTimer = 300; bullets.length = 0; enemies.length = 0; keys.w = keys.a = keys.s = keys.d = false; player.vx = 0; player.vy = 0; playSound(sfx.levelUp, 0.6); }
             else { gameWon = true; }
         }
 
@@ -289,15 +291,15 @@ function update() {
             if (checkCollision({ x: player.x, y: nY, width: player.width, height: player.height }, rocks[i])) hY = true;
         }
         if (hX) player.vx = 0; else player.x = nX;
-        if (hY) { 
+        if (hY) {
             if (Math.abs(player.vy) > 2) {
-                player.health -= 10; playSound(sfx.hit, 0.5); 
-                if (player.health <= 0 && !gameOver) { 
+                player.health -= 10; playSound(sfx.hit, 0.5);
+                if (player.health <= 0 && !gameOver) {
                     gameOver = true; sfx.bgm.pause(); playSound(sfx.gameOver, 0.8);
-                    explosions.push({x: player.x + player.width/2, y: player.y + player.height/2, size: 140, timer: 60}); // Explosión gigante del jugador
+                    explosions.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, size: 140, timer: 60 });
                 }
-            } 
-            player.vy = 0; 
+            }
+            player.vy = 0;
         } else player.y = nY;
 
         for (let i = 0; i < enemies.length; i++) {
@@ -309,10 +311,10 @@ function update() {
             else {
                 if (e.y > player.y - 20) e.vy += player.thrust * 0.8; if (e.x < player.x) e.vx += e.speed * 0.5; if (e.x > player.x) e.vx -= e.speed * 0.5;
                 e.shootCooldown--; if (e.shootCooldown <= 0) {
-                    let a = Math.atan2(dy, dx), bSpd = 5 + (level * 0.4); 
+                    let a = Math.atan2(dy, dx), bSpd = 5 + (level * 0.4);
                     bullets.push({ x: e.x + 30, y: e.y + 15, width: 8, height: 6, vx: Math.cos(a) * bSpd, vy: Math.sin(a) * bSpd, color: '#e74c3c', dead: false, isEnemyBullet: true });
-                    playSound(sfx.enemyShoot, 0.2); 
-                    e.shootCooldown = Math.max(40, 120 - (level * 6)); 
+                    playSound(sfx.enemyShoot, 0.2);
+                    e.shootCooldown = Math.max(40, 120 - (level * 6));
                 }
             }
             e.vx *= FRICTION; e.vy *= FRICTION; let enX = e.x + e.vx, enY = e.y + e.vy;
@@ -329,40 +331,40 @@ function update() {
                 if (t.cooldown <= 0) {
                     let bSpd = 5 + (level * 0.3);
                     bullets.push({ x: tCX, y: tCY, width: 8, height: 8, vx: Math.cos(t.aimAngle) * bSpd, vy: Math.sin(t.aimAngle) * bSpd, color: '#e84118', dead: false, isEnemyBullet: true });
-                    playSound(sfx.enemyShoot, 0.2); 
-                    t.cooldown = Math.max(60, 150 - (level * 5)); 
+                    playSound(sfx.enemyShoot, 0.2);
+                    t.cooldown = Math.max(60, 150 - (level * 5));
                 }
             } else { t.color = '#555'; t.aimAngle += 0.02; }
         }
 
         for (let i = 0; i < bullets.length; i++) {
             let b = bullets[i]; if (b.dead) continue;
-            b.x += b.vx; b.y += b.vy; 
-            
+            b.x += b.vx; b.y += b.vy;
+
             for (let j = 0; j < rocks.length; j++) if (checkCollision(b, rocks[j])) b.dead = true;
-            
-            if (b.isEnemyBullet) { 
-                if (checkCollision(b, player)) { 
-                    b.dead = true; player.health -= 15; playSound(sfx.hit, 0.6); 
-                    if (player.health <= 0 && !gameOver) { 
+
+            if (b.isEnemyBullet) {
+                if (checkCollision(b, player)) {
+                    b.dead = true; player.health -= 15; playSound(sfx.hit, 0.6);
+                    if (player.health <= 0 && !gameOver) {
                         gameOver = true; sfx.bgm.pause(); playSound(sfx.gameOver, 0.8);
-                        explosions.push({x: player.x + player.width/2, y: player.y + player.height/2, size: 140, timer: 60});
-                    } 
-                } 
+                        explosions.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, size: 140, timer: 60 });
+                    }
+                }
             } else {
                 for (let j = 0; j < enemies.length; j++) {
-                    if (!enemies[j].dead && checkCollision(b, enemies[j])) { 
-                        b.dead = true; enemies[j].dead = true; score += 20; playSound(sfx.explosion, 0.4); 
-                        explosions.push({x: enemies[j].x + enemies[j].width/2, y: enemies[j].y + enemies[j].height/2, size: 80, timer: 30});
+                    if (!enemies[j].dead && checkCollision(b, enemies[j])) {
+                        b.dead = true; enemies[j].dead = true; score += 20; playSound(sfx.explosion, 0.4);
+                        explosions.push({ x: enemies[j].x + enemies[j].width / 2, y: enemies[j].y + enemies[j].height / 2, size: 80, timer: 30 });
                     }
                 }
                 for (let j = 0; j < turrets.length; j++) {
-                    if (!turrets[j].dead && checkCollision(b, turrets[j])) { 
-                        b.dead = true; turrets[j].health -= 10; playSound(sfx.hit, 0.3); 
-                        if (turrets[j].health <= 0) { 
-                            turrets[j].dead = true; score += 50; playSound(sfx.explosion, 0.5); 
-                            explosions.push({x: turrets[j].x + turrets[j].width/2, y: turrets[j].y + turrets[j].height/2, size: 90, timer: 30});
-                        } 
+                    if (!turrets[j].dead && checkCollision(b, turrets[j])) {
+                        b.dead = true; turrets[j].health -= 10; playSound(sfx.hit, 0.3);
+                        if (turrets[j].health <= 0) {
+                            turrets[j].dead = true; score += 50; playSound(sfx.explosion, 0.5);
+                            explosions.push({ x: turrets[j].x + turrets[j].width / 2, y: turrets[j].y + turrets[j].height / 2, size: 90, timer: 30 });
+                        }
                     }
                 }
             }
@@ -370,7 +372,6 @@ function update() {
         }
     }
 
-    // 3. DIBUJAR ENTIDADES VIVAS
     for (let i = 0; i < turrets.length; i++) {
         let t = turrets[i]; if (t.dead) continue;
         if (assets.turretBase.complete) ctx.drawImage(assets.turretBase, t.x, t.y, t.width, t.height);
@@ -378,13 +379,12 @@ function update() {
         if (assets.turretGun.complete) ctx.drawImage(assets.turretGun, -5, -8, 35, 16); ctx.restore();
     }
     for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) drawHeliSide(enemies[i], enemies[i].vx >= 0);
-    
-    // Solo dibujamos al jugador si NO ha muerto
+
     if (!gameOver) {
         drawHeliSide(player, Math.abs(player.aimAngle) < Math.PI / 2);
     }
 
-    for (let i = 0; i < bullets.length; i++) { 
+    for (let i = 0; i < bullets.length; i++) {
         let b = bullets[i]; if (b.dead) continue;
         ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = b.color; ctx.fillStyle = '#ffb743';
         if (!b.isEnemyBullet) { ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx)); ctx.fillRect(-6, -2, 12, 4); }
@@ -392,35 +392,31 @@ function update() {
         ctx.restore();
     }
 
-    // 4. ANIMAR EXPLOSIONES 🔥
     for (let i = explosions.length - 1; i >= 0; i--) {
         let exp = explosions[i];
         ctx.save();
-        ctx.globalAlpha = exp.timer / (exp.size === 140 ? 60 : 30); // Desvanecimiento suave
-        
+        ctx.globalAlpha = exp.timer / (exp.size === 140 ? 60 : 30);
+
         if (assets.explosion.complete && assets.explosion.naturalWidth > 0) {
-            ctx.drawImage(assets.explosion, exp.x - exp.size/2, exp.y - exp.size/2, exp.size, exp.size);
+            ctx.drawImage(assets.explosion, exp.x - exp.size / 2, exp.y - exp.size / 2, exp.size, exp.size);
         } else {
-            // Círculo naranja si no hay imagen
-            ctx.fillStyle = '#e74c3c'; 
-            ctx.beginPath(); ctx.arc(exp.x, exp.y, (exp.size/2) * (1 - exp.timer/40), 0, TWO_PI); ctx.fill();
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath(); ctx.arc(exp.x, exp.y, (exp.size / 2) * (1 - exp.timer / 40), 0, TWO_PI); ctx.fill();
         }
         ctx.restore();
-        
-        exp.timer -= (gameOver && exp.size === 140) ? 0.5 : 1; // Si el jugador muere, su explosión es más lenta y dramática
+
+        exp.timer -= (gameOver && exp.size === 140) ? 0.5 : 1;
         if (exp.timer <= 0) explosions.splice(i, 1);
     }
 
-    // 5. DIBUJAR MENÚS SUPERPUESTOS
     if (!gameOver && !gameWon) {
         drawHUD();
         for (let i = bullets.length - 1; i >= 0; i--) if (bullets[i].dead) bullets.splice(i, 1);
         for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
         for (let i = turrets.length - 1; i >= 0; i--) if (turrets[i].dead) turrets.splice(i, 1);
     } else if (gameOver) {
-        // Fondo semi-transparente que DEJA VER la explosión en cámara lenta detrás
         ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
+
         ctx.fillStyle = '#e74c3c'; ctx.font = '80px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillText('HELICÓPTERO DESTRUIDO', canvas.width / 2, canvas.height / 2 - 40);
         ctx.fillStyle = '#f39c12'; ctx.fillRect(canvas.width / 2 - 140, canvas.height / 2 + 20, 280, 50);
         ctx.fillStyle = '#fff'; ctx.font = '32px "VT323", monospace'; ctx.fillText('REINTENTAR NIVEL', canvas.width / 2, canvas.height / 2 + 55);
@@ -432,5 +428,4 @@ function update() {
     }
 }
 
-// Iniciar el ciclo del juego
 requestAnimationFrame(update);
