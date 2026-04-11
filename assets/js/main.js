@@ -53,8 +53,7 @@ const MAX_LEVEL = 10;
 let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0;
-// 🔥 NUEVO: Carga el récord de la memoria del navegador
-let highScore = localStorage.getItem('cavernaHighScore') || 0;
+let highScore = 0; // Récord temporal que se borra al cerrar o recargar
 
 // --- FÍSICAS Y CONSTANTES ---
 const TWO_PI = Math.PI * 2;
@@ -251,33 +250,20 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fillRect(0, 0, canvas.width, 40);
     ctx.strokeStyle = '#d35400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
 
-    // Actualizar Récord
+    // 🔥 Comparamos los puntos, pero ya NO usamos localStorage
     if (score > highScore) {
         highScore = score;
-        localStorage.setItem('cavernaHighScore', highScore); 
     }
 
-    // Separamos Puntos y Récord en diferentes posiciones X
     ctx.fillStyle = '#f1c40f'; 
     ctx.font = '28px "VT323", monospace'; 
     ctx.textAlign = 'left';
-    
-    // Dibujamos PUNTOS pegado a la izquierda
     ctx.fillText(`PUNTOS: ${score} / ${scoreTarget}`, 20, 30);
-    
-    // Dibujamos el RÉCORD un poco más a la derecha (en el píxel 240) para que no choque
     ctx.fillText(`RÉCORD: ${highScore}`, 240, 30);
 
-    // Nivel centrado
-    ctx.fillStyle = '#ecf0f1'; 
-    ctx.textAlign = 'center'; 
-    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2 + 20, 30); // Lo moví un poquitito a la derecha para que quede perfecto
-    
-    // Vida a la derecha
-    ctx.textAlign = 'right'; 
-    ctx.fillText('VIDA:', canvas.width - 170, 30);
+    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2 + 20, 30);
+    ctx.textAlign = 'right'; ctx.fillText('VIDA:', canvas.width - 170, 30);
 
-    // Barra de salud
     let barWidth = 140, barX = canvas.width - 160;
     ctx.fillStyle = '#c0392b'; ctx.fillRect(barX, 10, barWidth, 20);
     let hpPerc = Math.max(0, player.health / player.maxHealth);
