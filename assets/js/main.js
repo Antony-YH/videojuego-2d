@@ -53,6 +53,8 @@ const MAX_LEVEL = 10;
 let scoreTarget = 100;
 let levelTransition = false;
 let transitionTimer = 0;
+// 🔥 NUEVO: Carga el récord de la memoria del navegador
+let highScore = localStorage.getItem('cavernaHighScore') || 0;
 
 // --- FÍSICAS Y CONSTANTES ---
 const TWO_PI = Math.PI * 2;
@@ -124,43 +126,85 @@ let explosions = [];
 let rotorFrame = 0;
 const keys = { w: false, a: false, s: false, d: false };
 
+// --- EVENTOS DE TECLADO (PC) ---
 window.addEventListener('keydown', e => { if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = true; });
 window.addEventListener('keyup', e => { if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = false; });
 
-canvas.addEventListener('mousemove', e => {
+// --- 🔥 EVENTOS DE BOTONES MÓVILES (D-PAD) 🔥 ---
+const bindVirtualButton = (btnId, keyName) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); }, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); }, { passive: false });
+    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); }, { passive: false });
+};
+bindVirtualButton('btn-w', 'w');
+bindVirtualButton('btn-a', 'a');
+bindVirtualButton('btn-s', 's');
+bindVirtualButton('btn-d', 'd');
+
+// --- 🔥 SISTEMA HÍBRIDO (RATÓN Y PANTALLA TÁCTIL) 🔥 ---
+function getEventPos(e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    const mouseX = (e.clientX - rect.left) * scaleX;
-    const mouseY = (e.clientY - rect.top) * scaleY;
-    player.aimAngle = Math.atan2(mouseY - (player.y + player.height / 2), mouseX - (player.x + player.width / 2));
-});
 
-canvas.addEventListener('mousedown', e => {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
-    const mouseX = (e.clientX - rect.left) * scaleX, mouseY = (e.clientY - rect.top) * scaleY;
+    // Si es táctil, toma el primer dedo. Si es ratón, usa las coordenadas normales.
+    let clientX = e.clientX;
+    let clientY = e.clientY;
+    if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+    }
+
+    return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+    };
+}
+
+function handlePointerMove(e) {
+    if (e.type === 'touchmove') e.preventDefault(); // Evita hacer scroll al apuntar
+    const pos = getEventPos(e);
+    player.aimAngle = Math.atan2(pos.y - (player.y + player.height / 2), pos.x - (player.x + player.width / 2));
+}
+
+function handlePointerDown(e) {
+    if (e.type === 'touchstart') e.preventDefault();
+    const pos = getEventPos(e);
 
     if (!gameStarted) {
-        if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 50 && mouseY < canvas.height / 2 + 100) {
+        if (pos.x > canvas.width / 2 - 140 && pos.x < canvas.width / 2 + 140 && pos.y > canvas.height / 2 + 50 && pos.y < canvas.height / 2 + 100) {
             gameStarted = true;
-            sfx.bgm.play().catch(e => { });
+            sfx.bgm.play().catch(err => { });
         }
         return;
     }
 
     if (gameOver) {
-        if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 20 && mouseY < canvas.height / 2 + 70) restartLevel();
-        if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 90 && mouseY < canvas.height / 2 + 140) resetGame();
+        if (pos.x > canvas.width / 2 - 140 && pos.x < canvas.width / 2 + 140 && pos.y > canvas.height / 2 + 20 && pos.y < canvas.height / 2 + 70) restartLevel();
+        if (pos.x > canvas.width / 2 - 140 && pos.x < canvas.width / 2 + 140 && pos.y > canvas.height / 2 + 90 && pos.y < canvas.height / 2 + 140) resetGame();
         return;
     }
-    if (gameWon) { if (mouseX > canvas.width / 2 - 140 && mouseX < canvas.width / 2 + 140 && mouseY > canvas.height / 2 + 60 && mouseY < canvas.height / 2 + 110) resetGame(); return; }
+    if (gameWon) { if (pos.x > canvas.width / 2 - 140 && pos.x < canvas.width / 2 + 140 && pos.y > canvas.height / 2 + 60 && pos.y < canvas.height / 2 + 110) resetGame(); return; }
     if (levelTransition) return;
 
+    // Actualiza el ángulo por si tocaste de golpe en otro lado y dispara
+    player.aimAngle = Math.atan2(pos.y - (player.y + player.height / 2), pos.x - (player.x + player.width / 2));
     bullets.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, width: 8, height: 6, vx: Math.cos(player.aimAngle) * 10, vy: Math.sin(player.aimAngle) * 10, color: '#f1c40f', dead: false, isEnemyBullet: false });
     playSound(sfx.shoot, 0.4);
-});
+}
 
+// Asignar eventos híbridos
+canvas.addEventListener('mousemove', handlePointerMove);
+canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+
+canvas.addEventListener('mousedown', handlePointerDown);
+canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+
+
+// --- LÓGICA DE REINICIO ---
 function restartLevel() {
     score = scoreAtLevelStart; player.health = player.maxHealth; gameOver = false;
     bullets.length = 0; enemies.length = 0; explosions.length = 0; turrets = spawnTurrets();
@@ -207,13 +251,33 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; ctx.fillRect(0, 0, canvas.width, 40);
     ctx.strokeStyle = '#d35400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(canvas.width, 40); ctx.stroke();
 
-    // 🔥 AQUÍ AGREGAMOS LA INFORMACIÓN DEL OBJETIVO DE PUNTOS 🔥
-    ctx.fillStyle = '#f1c40f'; ctx.font = '28px "VT323", monospace'; ctx.textAlign = 'left';
+    // Actualizar Récord
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('cavernaHighScore', highScore); 
+    }
+
+    // Separamos Puntos y Récord en diferentes posiciones X
+    ctx.fillStyle = '#f1c40f'; 
+    ctx.font = '28px "VT323", monospace'; 
+    ctx.textAlign = 'left';
+    
+    // Dibujamos PUNTOS pegado a la izquierda
     ctx.fillText(`PUNTOS: ${score} / ${scoreTarget}`, 20, 30);
+    
+    // Dibujamos el RÉCORD un poco más a la derecha (en el píxel 240) para que no choque
+    ctx.fillText(`RÉCORD: ${highScore}`, 240, 30);
 
-    ctx.fillStyle = '#ecf0f1'; ctx.textAlign = 'center'; ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2, 30);
-    ctx.textAlign = 'right'; ctx.fillText('VIDA:', canvas.width - 170, 30);
+    // Nivel centrado
+    ctx.fillStyle = '#ecf0f1'; 
+    ctx.textAlign = 'center'; 
+    ctx.fillText(`NIVEL ${level} / ${MAX_LEVEL}`, canvas.width / 2 + 20, 30); // Lo moví un poquitito a la derecha para que quede perfecto
+    
+    // Vida a la derecha
+    ctx.textAlign = 'right'; 
+    ctx.fillText('VIDA:', canvas.width - 170, 30);
 
+    // Barra de salud
     let barWidth = 140, barX = canvas.width - 160;
     ctx.fillStyle = '#c0392b'; ctx.fillRect(barX, 10, barWidth, 20);
     let hpPerc = Math.max(0, player.health / player.maxHealth);
@@ -253,7 +317,7 @@ function drawStartScreen() {
     ctx.fillStyle = '#fff'; ctx.font = '36px "VT323", monospace'; ctx.fillText('INICIAR JUEGO', canvas.width / 2, canvas.height / 2 + 106);
 }
 
-// --- BUCLE PRINCIPAL MEJORADO ---
+// --- BUCLE PRINCIPAL ---
 function update() {
     requestAnimationFrame(update);
 
